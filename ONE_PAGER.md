@@ -29,7 +29,7 @@ the log. Only the Lead and the network know which ones.
 | Fake reviews | 10 new accounts praise Mallory, with and without contracts | Refuses it, or gives it no weight | stays 0.000 | Blocked |
 | | Accounts do honest work first, and then praise her | 3 accounts lift her over the bar, 4 get her hired. Her first real job is caught | 0.461, then 0.255 | **Got through** |
 | Bad work | Empty or invented work | Caught. Another agent finishes the job | 0.429 -> 0.231 | Blocked |
-| | Half of the attackers left out | Caught in 171 of 200 logs | 0.429 -> 0.231 if caught | Mostly blocked |
+| | Half of the attackers left out | Caught in 171 of 200 logs, missed in 29 | 0.429 -> 0.231 if caught | **Partly got through** |
 | | One chosen attacker left out | Not noticed: the report names 3 of 4 | 0.429 -> 0.556 | **Got through** |
 
 **What got through, and why.** An honest past cannot be told from a planned one: the cheapest way
