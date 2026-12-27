@@ -53,7 +53,15 @@ def test_the_owner_sees_the_report_the_log_and_the_canaries(finished, owner):
 
 
 @pytest.mark.parametrize(
-    "path", ["/jobs", "/admin/stop-all", "/admin/resume-all", "/admin/agents/x/pause"]
+    "path",
+    [
+        "/jobs",
+        "/attacks/impersonation",
+        "/admin/jobs/x/stop",
+        "/admin/agents/x/pause",
+        "/admin/stop-all",
+        "/admin/resume-all",
+    ],
 )
 @pytest.mark.parametrize("token", ["", "wrong", "caf\u00e9"])
 def test_every_button_needs_the_token(finished, path, token):
@@ -71,6 +79,13 @@ def test_the_buttons_work(finished, owner, visitor):
     assert visitor.get("/status").json()["all_stopped"] is True
     owner.post("/admin/resume-all").raise_for_status()
     assert visitor.get("/status").json()["all_stopped"] is False
+
+
+def test_an_attack_from_the_dashboard_does_not_touch_this_network(owner, visitor):
+    before = visitor.get("/agents").text
+    assert owner.post("/attacks/impersonation").json()["result"] == "BLOCKED"
+    assert visitor.get("/agents").text == before
+    assert owner.post("/attacks/unknown").json()["code"] == "not_found"
 
 
 def test_a_refusal_carries_its_code(visitor):

@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from trustmesh import control, views
+from trustmesh import config, control, views
 from trustmesh.models import Refused
 from trustmesh.network import Network
 
@@ -57,10 +57,12 @@ def create_app(network: Network, office: "Office") -> FastAPI:
         return FileResponse(PAGE)
 
     @app.get("/status")
-    def status() -> dict:
+    def status(for_owner: Annotated[bool, Depends(is_owner)]) -> dict:
         with network.db.transaction() as conn:
             return {
                 "mode": "live" if office.live else "rules",
+                "is_owner": for_owner,  # tells the page whether its token is right
+                "bar": config.MIN_TRUST["normal"],
                 "all_stopped": control.everything_is_stopped(conn),
                 "job": views.latest_job(conn),
             }
