@@ -125,6 +125,36 @@ def test_every_refusal_is_logged_with_its_code(office, detector):
     assert "not_permitted" in office.messages("refused")[-1]
 
 
+# --- Who is punished for a forgery ----------------------------------------------------------
+
+
+@pytest.fixture
+def forger(office):
+    profile = Profile("Forger", "forger", "", ["log.detect"], ["read:logs"])
+    return office.join(Detector, profile, with_trials=True)
+
+
+def forge(forger, victim, ts):
+    """Write a message in the name of the victim, signed with the key of the forger."""
+    message = signed_at(forger, ts)
+    message = {**message, "agent_id": victim.agent_id}
+    message.pop("signature")
+    return {**message, "signature": identity.sign(forger.key, message)}
+
+
+def test_the_agent_that_really_signed_is_punished_and_not_the_victim(office, detector, forger):
+    assert refusal(office.network.receive, forge(forger, detector, at(0))) == "bad_signature"
+    assert (office.score(forger), office.score(detector)) == (0.231, 0.429)
+    assert "The network set Forger to quarantined." in office.messages("control")
+
+
+def test_an_old_forgery_does_not_punish_its_author_again(office, detector, forger):
+    """A person may give the forger another chance. Its old message must not undo that."""
+    assert refusal(office.network.receive, forge(forger, detector, at(-300))) == "bad_signature"
+    assert office.score(forger) == 0.429
+    assert office.messages("control") == []
+
+
 # --- Joining --------------------------------------------------------------------------------
 
 
