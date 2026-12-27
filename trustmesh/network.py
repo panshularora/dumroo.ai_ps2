@@ -8,7 +8,20 @@ import json
 import sqlite3
 from collections.abc import Collection
 
-from trustmesh import checks, clock, config, contracts, control, discovery, identity, jobs, trust
+from nacl.signing import SigningKey
+
+from trustmesh import (
+    checks,
+    clock,
+    config,
+    contracts,
+    control,
+    discovery,
+    identity,
+    jobs,
+    receipts,
+    trust,
+)
 from trustmesh.db import Database, insert, log_event
 from trustmesh.models import Envelope, Refused, Registration, read
 
@@ -29,8 +42,9 @@ ACTIONS = {
 class Network:
     """The rules that hold for every agent, around one database."""
 
-    def __init__(self, db: Database, seed_keys: Collection[str] = ()) -> None:
+    def __init__(self, db: Database, key: SigningKey, seed_keys: Collection[str]) -> None:
         self.db = db
+        self.key = key  # signs the receipts, and is never stored in the database
         self.seed_keys = frozenset(seed_keys)  # from the server's own config, never a request
 
     def register(self, message: dict) -> dict:
@@ -72,10 +86,10 @@ class Network:
         try:
             with self.db.transaction() as conn:  # on its own, so that the nonce stays used
                 self._prove_sender(conn, envelope, message)
-            with self.db.transaction() as conn:
+            with self.db.transaction() as conn, receipts.for_new_rows(conn, self.key):
                 return self._act(conn, envelope)
         except Refused as refusal:
-            with self.db.transaction() as conn:
+            with self.db.transaction() as conn, receipts.for_new_rows(conn, self.key):
                 _log_refusal(conn, envelope, refusal)
                 if refusal.code == "bad_signature":
                     _strike_impostor(conn, envelope, message)

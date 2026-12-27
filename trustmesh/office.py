@@ -48,8 +48,13 @@ class Office:
         self.admin_token = config.ADMIN_TOKEN or secrets.token_urlsafe(12)
         self.agents: dict[str, Agent] = {}
         self.job_thread: threading.Thread | None = None
-        seed_keys = [identity.public_key_of(self._key(seed)) for seed in (TRIAL_DESK, LEAD)]
-        self.network = Network(Database(folder / "trustmesh.db"), seed_keys)
+        network_key = self._key("network")
+        # Whoever wants to check the receipts needs only this half of the key.
+        (folder / "network.pub").write_text(identity.public_key_of(network_key), encoding="utf-8")
+        seeds = [self._key(profile.display_name) for profile in (TRIAL_DESK, LEAD)]
+        self.network = Network(
+            Database(folder / "trustmesh.db"), network_key, map(identity.public_key_of, seeds)
+        )
 
     def __enter__(self) -> "Office":
         """Open the office: clean up after a crash, start the server, bring in the two seeds."""
@@ -70,7 +75,7 @@ class Office:
 
     def join(self, kind: type[Agent], profile: Profile, with_trials: bool = False) -> Agent:
         """Give an agent a desk here and let it join the network."""
-        agent = kind(profile, self._key(profile), self)
+        agent = kind(profile, self._key(profile.display_name), self)
         self.agents[agent.agent_id] = agent
         try:
             agent.register()
@@ -179,6 +184,6 @@ class Office:
         self.server.should_exit = True
         self.server_thread.join()
 
-    def _key(self, profile: Profile) -> SigningKey:
-        """Read the private key of an agent. Each key has its own file and never leaves here."""
-        return identity.load_or_create_key(self.folder / "keys" / f"{profile.display_name}.key")
+    def _key(self, name: str) -> SigningKey:
+        """Read a private key. Each key has its own file and never leaves this computer."""
+        return identity.load_or_create_key(self.folder / "keys" / f"{name}.key")

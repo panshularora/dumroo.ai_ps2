@@ -75,6 +75,11 @@ CREATE TABLE IF NOT EXISTS reviews (
     comment     TEXT NOT NULL,
     created_at  TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS receipts (
+    number    INTEGER PRIMARY KEY,
+    body      TEXT NOT NULL,                -- JSON, exactly as it was signed
+    signature TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS events (
     event_id   INTEGER PRIMARY KEY,
     created_at TEXT NOT NULL,

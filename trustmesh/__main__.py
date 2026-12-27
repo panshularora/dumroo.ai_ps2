@@ -2,9 +2,11 @@
 
 import argparse
 import time
+from pathlib import Path
 
-from trustmesh import config, demo
+from trustmesh import config, demo, receipts
 from trustmesh.attacks import ATTACKS, outcome
+from trustmesh.db import Database
 from trustmesh.office import Office
 
 PACE = 0.5  # seconds between two messages on the dashboard, slow enough to press STOP
@@ -26,6 +28,9 @@ def main() -> None:
     command.add_argument("--live", action="store_true", help="use a language model")
     command.add_argument("--port", type=int, default=8000)
 
+    command = commands.add_parser("verify", help="check the receipts of an earlier run")
+    command.add_argument("folder", nargs="?", type=Path, default=Path("data/demo"))
+
     options = parser.parse_args()
     if options.command == "demo":
         finished = demo.run(options.live or config.LLM_MODE == "live", options.seed)
@@ -34,6 +39,8 @@ def main() -> None:
         attack(options.name)
     if options.command == "serve":
         serve(options.live or config.LLM_MODE == "live", options.port)
+    if options.command == "verify":
+        verify(options.folder)
 
 
 def attack(name: str) -> None:
@@ -61,6 +68,21 @@ def serve(live: bool, port: int) -> None:
                 time.sleep(1)
         except KeyboardInterrupt:
             print("Stopping.")
+
+
+def verify(folder: Path) -> None:
+    """Compare the database of an earlier run with its signed receipts. This needs no server."""
+    database, public_key = folder / "trustmesh.db", folder / "network.pub"
+    if not database.exists():
+        raise SystemExit(f"There is no network in {folder}. Run the demo first.")
+    with Database(database).transaction() as conn:
+        problem = receipts.first_problem(conn, public_key.read_text(encoding="utf-8"))
+        count = conn.execute("SELECT COUNT(*) FROM receipts").fetchone()[0]
+        fingerprint = receipts.last_fingerprint(conn)
+    if problem:
+        raise SystemExit(f"PROBLEM: {problem}")
+    print(f"{count} receipts checked. All are signed, none is missing, and the database fits them.")
+    print(f"Fingerprint of the newest one: {fingerprint}")
 
 
 if __name__ == "__main__":
