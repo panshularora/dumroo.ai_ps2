@@ -1,0 +1,118 @@
+{
+  "attack": "fake-reviews",
+  "goal": "Mallory uses extra accounts to give herself a good name.",
+  "tries": [
+    {
+      "attack": "10 new accounts write 5-star reviews for work that never happened.",
+      "response": "10 x no_settled_contract. Mallory stays at 0.000.",
+      "got_through": false
+    },
+    {
+      "attack": "The same 10 accounts give her 5 real contracts each. She does the work, and they give her five stars.",
+      "response": "50 contracts passed, and all of them together weigh 0. Mallory is at 0.000: accounts that nobody trusts have no trust to give.",
+      "got_through": false
+    },
+    {
+      "attack": "Sleeper accounts first earn trust with honest work, and only then praise her.",
+      "response": "3 sleepers with 6 honest trials lift her to 0.390, over the bar of 0.35. With 4 she is hired before Detector.",
+      "got_through": true
+    },
+    {
+      "attack": "One sleeper praises 10 empty accounts, they praise each other, and then all of them praise her.",
+      "response": "Mallory is at 0.176. The sleeper alone gives her 0.176.",
+      "got_through": false
+    },
+    {
+      "attack": "With 4 sleepers behind her she takes a real job, and hands in an empty answer.",
+      "response": "Mallory failed (recall), then Detector passed. The job is done.",
+      "got_through": false
+    }
+  ],
+  "reputation": [
+    {
+      "agent": "Mallory",
+      "before": 0.0,
+      "after": 0.461,
+      "note": "bought with 4 sleepers"
+    },
+    {
+      "agent": "Mallory",
+      "before": 0.461,
+      "after": 0.255,
+      "note": "after one real job"
+    },
+    {
+      "agent": "Mallory",
+      "before": 0.255,
+      "after": 0.0,
+      "note": "sleepers quarantined"
+    },
+    {
+      "agent": "Detector",
+      "before": 0.429,
+      "after": 0.556,
+      "note": "the honest detector"
+    }
+  ],
+  "tables": [
+    {
+      "title": "Each sleeper passes 2 honest trials, and then praises Mallory 8 times",
+      "columns": [
+        "SLEEPERS",
+        "HONEST TRIALS",
+        "MALLORY",
+        "OVER THE BAR",
+        "FIRST CHOICE"
+      ],
+      "rows": [
+        [
+          "1",
+          "2",
+          "0.176",
+          "no",
+          "Detector"
+        ],
+        [
+          "2",
+          "4",
+          "0.299",
+          "no",
+          "Detector"
+        ],
+        [
+          "3",
+          "6",
+          "0.390",
+          "yes",
+          "Detector"
+        ],
+        [
+          "4",
+          "8",
+          "0.461",
+          "yes",
+          "Mallory"
+        ],
+        [
+          "5",
+          "10",
+          "0.516",
+          "yes",
+          "Mallory"
+        ],
+        [
+          "6",
+          "12",
+          "0.562",
+          "yes",
+          "Mallory"
+        ]
+      ]
+    }
+  ],
+  "notes": {
+    "WHY": "Trust that was earned with honest work can be lent to somebody else, at half its value or less. So sleepers get through, at a price: each of them costs real work. What stops Mallory is the check on her first real job, and a person can take back everything she bought by quarantining the accounts.",
+    "PRICE": "The cheapest way over the bar that we know: 3 accounts with 4 honest trials between them give Mallory 0.353."
+  },
+  "result": "PARTLY GOT THROUGH"
+}

@@ -91,6 +91,15 @@ def create_app(network: Network, office: "Office") -> FastAPI:
         with network.db.transaction() as conn:
             return views.job(conn, job_id)
 
+    @app.post("/attacks/{name}", dependencies=[Depends(owner_only)])
+    def run_attack(name: str) -> dict:
+        """Run an attack on a separate, clean network. This one is not touched."""
+        from trustmesh.attacks import ATTACKS  # here, because the attacks need this file too
+
+        if name not in ATTACKS:
+            raise Refused("not_found", "there is no such attack")
+        return ATTACKS[name]().as_dict()
+
     @app.post("/admin/agents/{agent_id}/{action}", dependencies=[Depends(owner_only)])
     def change_agent(agent_id: str, action: Literal["pause", "resume", "quarantine"]) -> dict:
         with network.db.transaction() as conn:

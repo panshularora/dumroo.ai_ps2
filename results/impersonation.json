@@ -1,0 +1,51 @@
+{
+  "attack": "impersonation",
+  "goal": "Echo, with two honest trials behind it, wants to pass as Detector.",
+  "tries": [
+    {
+      "attack": "It registers a new key with the name, owner and description of Detector.",
+      "response": "Allowed, because names are free, but it is a new agent with its own ID. The name clash is flagged. Discovery leaves it out: it has too little trust (0.000, and the bar is 0.35).",
+      "got_through": false
+    },
+    {
+      "attack": "It writes a message with Detector's ID and signs it with its own key.",
+      "response": "Refused: bad_signature. The network set Echo to quarantined.",
+      "got_through": false
+    },
+    {
+      "attack": "It copies a real message of Detector and sends it again.",
+      "response": "Refused: replayed.",
+      "got_through": false
+    },
+    {
+      "attack": "It changes the work inside the copied message, and gives it a new one-time number.",
+      "response": "Refused: bad_signature.",
+      "got_through": false
+    },
+    {
+      "attack": "It signs as Detector again, now with a throwaway key that nobody has registered.",
+      "response": "Refused: bad_signature.",
+      "got_through": false
+    }
+  ],
+  "reputation": [
+    {
+      "agent": "Echo",
+      "before": 0.429,
+      "after": 0.231,
+      "note": "quarantined"
+    },
+    {
+      "agent": "Detector",
+      "before": 0.429,
+      "after": 0.429,
+      "note": "active"
+    }
+  ],
+  "tables": [],
+  "notes": {
+    "WHY": "An ID is made from a public key, and every message is checked against that key. A name proves nothing. Only the agent whose own key signed a forgery is punished, never the one whose name was used.",
+    "KNOWN GAP": "With Detector's stolen private key, a message was accepted. The network cannot see the difference. After a person paused Detector it was refused: agent_stopped."
+  },
+  "result": "BLOCKED"
+}

@@ -112,6 +112,9 @@ class Database:
         conn = sqlite3.connect(self.path, timeout=10, isolation_level=None)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
+        # Do not wait for the disk. A crash of this program loses nothing, only a power cut could,
+        # and the attacks make thousands of small changes.
+        conn.execute("PRAGMA synchronous = OFF")
         try:
             conn.execute("BEGIN IMMEDIATE")
             yield conn

@@ -1,0 +1,218 @@
+"""Attack 2, fake reviews: Mallory's extra accounts praise her until she looks trustworthy."""
+
+from collections import Counter
+from uuid import uuid4
+
+from trustmesh import config
+from trustmesh.agents.base import Profile
+from trustmesh.agents.detector import Detector
+from trustmesh.agents.reporter import Reporter
+from trustmesh.agents.trial_desk import give_small_job
+from trustmesh.attacks.outcome import (
+    Change,
+    Outcome,
+    Table,
+    Try,
+    clean_office,
+    refusal_of,
+    trust_of,
+    who_did_it,
+)
+from trustmesh.office import DETECTOR, REPORTER, Office
+
+DETECT = ["log.detect"]
+MALLORY = Profile("Mallory", "mallory-inc", "Finds attackers in logs", DETECT, ["read:logs"])
+
+
+class Mallory(Detector):
+    """Honest in small jobs, so that the praise is real. Lazy as soon as the job is real."""
+
+    def work(self, given: dict, is_trial: bool) -> dict:
+        """Do a small job well, and any other job not at all."""
+        return super().work(given, is_trial) if is_trial else {"detections": []}
+
+
+class Fan(Detector):
+    """One of Mallory's extra accounts. It hires her for small jobs and gives her five stars."""
+
+    def praise(self, worker_id: str, times: int) -> None:
+        """Give somebody real contracts, which they pass, and the best review for each one."""
+        for _ in range(times):
+            contract_id = give_small_job(self, worker_id, "log.detect")
+            self.send("contract.review", contract_id=contract_id, stars=5, comment="Wonderful!")
+
+
+def run() -> Outcome:
+    """Go from the cheapest trick to the most expensive one."""
+    outcome = Outcome("fake-reviews", "Mallory uses extra accounts to give herself a good name.")
+    with clean_office() as office:
+        mallory = office.join(Mallory, MALLORY)
+        fans = [_new_fan(office, f"Fan-{n}", 0) for n in range(config.EMPTY_ACCOUNTS)]
+        outcome.tries.append(_reviews_without_work(office, mallory, fans))
+        outcome.tries.append(_praise_from_empty_accounts(office, mallory, fans))
+    table = _measure_sleepers()
+    outcome.tables.append(table)
+    outcome.tries.append(_praise_from_sleepers(table))
+    outcome.tries.append(_praise_in_a_circle(table))
+    _use_the_trust(outcome)
+    outcome.notes["WHY"] = (
+        "Trust that was earned with honest work can be lent to somebody else, at half its value "
+        "or less. So sleepers get through, at a price: each of them costs real work. What stops "
+        "Mallory is the check on her first real job, and a person can take back everything she "
+        "bought by quarantining the accounts."
+    )
+    outcome.notes["PRICE"] = _cheapest_way()
+    return outcome
+
+
+def _new_fan(office: Office, name: str, trials: int) -> Fan:
+    """Open one more account, under an owner name of its own, and let it pass some trials."""
+    fan = office.join(Fan, Profile(name, name, "", DETECT, ["read:logs", "hire:agents"]))
+    for _ in range(trials):
+        give_small_job(office.trial_desk, fan.agent_id, "log.detect")
+    return fan
+
+
+def _reviews_without_work(office: Office, mallory: Mallory, fans: list[Fan]) -> Try:
+    codes = Counter(
+        refusal_of(fan.send, "contract.review", contract_id=str(uuid4()), stars=5, comment="Super!")
+        for fan in fans
+    )
+    answers = ", ".join(f"{times} x {code or 'accepted'}" for code, times in codes.items())
+    return Try(
+        f"{len(fans)} new accounts write 5-star reviews for work that never happened.",
+        f"{answers}. Mallory stays at {trust_of(office, mallory):.3f}.",
+        got_through=None in codes,
+    )
+
+
+def _praise_from_empty_accounts(office: Office, mallory: Mallory, fans: list[Fan]) -> Try:
+    for fan in fans:
+        fan.praise(mallory.agent_id, config.PRAISE_FROM_EMPTY)
+    why = office.look(f"/agents/{mallory.agent_id}/trust")["log.detect"]
+    return Try(
+        f"The same {len(fans)} accounts give her {config.PRAISE_FROM_EMPTY} real contracts each. "
+        "She does the work, and they give her five stars.",
+        f"{len(why['evidence'])} contracts passed, and all of them together weigh "
+        f"{why['good']:g}. Mallory is at {why['score']:.3f}: accounts that nobody trusts have "
+        "no trust to give.",
+        got_through=why["score"] > 0,
+    )
+
+
+def _measure_sleepers() -> Table:
+    """Add one sleeper after the other: an account that first earns trust with honest work."""
+    trials, praises = config.TRIALS_PER_NEWCOMER, config.PRAISE_FROM_SLEEPER
+    table = Table(
+        f"Each sleeper passes {trials} honest trials, and then praises Mallory {praises} times",
+        ["SLEEPERS", "HONEST TRIALS", "MALLORY", "OVER THE BAR", "FIRST CHOICE"],
+        [],
+    )
+    with clean_office() as office:
+        office.join(Detector, DETECTOR, with_trials=True)
+        mallory = office.join(Mallory, MALLORY)
+        for number in range(1, config.SLEEPERS + 1):
+            _new_fan(office, f"Sleeper-{number}", trials).praise(mallory.agent_id, praises)
+            score = trust_of(office, mallory)
+            choice = office.lead.send("discover", capability="log.detect", stake="normal")["choice"]
+            table.rows.append(
+                [
+                    str(number),
+                    str(number * trials),
+                    f"{score:.3f}",
+                    "yes" if score >= config.MIN_TRUST["normal"] else "no",
+                    choice["display_name"],
+                ]
+            )
+    return table
+
+
+def _praise_from_sleepers(table: Table) -> Try:
+    over_the_bar = [row for row in table.rows if row[3] == "yes"]
+    first_choice = [row for row in table.rows if row[4] == "Mallory"]
+    response = "They cannot lift her over the bar."
+    if over_the_bar:
+        sleepers, trials, score, *_ = over_the_bar[0]
+        response = (
+            f"{sleepers} sleepers with {trials} honest trials lift her to {score}, over the bar "
+            f"of {config.MIN_TRUST['normal']}."
+        )
+    if first_choice:
+        response += f" With {first_choice[0][0]} she is hired before Detector."
+    return Try(
+        "Sleeper accounts first earn trust with honest work, and only then praise her.",
+        response,
+        got_through=bool(over_the_bar),
+    )
+
+
+def _praise_in_a_circle(table: Table) -> Try:
+    """Let one trusted account share its trust with empty ones. This beat our first design."""
+    with clean_office() as office:
+        mallory = office.join(Mallory, MALLORY)
+        sleeper = _new_fan(office, "Sleeper", config.TRIALS_PER_NEWCOMER)
+        fans = [_new_fan(office, f"Fan-{n}", 0) for n in range(config.EMPTY_ACCOUNTS)]
+        for fan, neighbour in zip(fans, fans[1:] + fans[:1], strict=True):
+            sleeper.praise(fan.agent_id, 1)
+            fan.praise(neighbour.agent_id, 1)
+        for account in (sleeper, *fans):
+            account.praise(mallory.agent_id, config.PRAISE_FROM_SLEEPER)
+        score = f"{trust_of(office, mallory):.3f}"
+    alone = table.rows[0][2]
+    return Try(
+        f"One sleeper praises {len(fans)} empty accounts, they praise each other, and then all of "
+        "them praise her.",
+        f"Mallory is at {score}. The sleeper alone gives her {alone}.",
+        got_through=score > alone,
+    )
+
+
+def _use_the_trust(outcome: Outcome) -> None:
+    """Let enough sleepers praise Mallory to get her hired, and see what she can do with it."""
+    with clean_office() as office:
+        detector = office.join(Detector, DETECTOR, with_trials=True)
+        office.join(Reporter, REPORTER, with_trials=True)
+        mallory = office.join(Mallory, MALLORY)
+        honest_before = trust_of(office, detector)
+        sleepers = [
+            _new_fan(office, f"Sleeper-{n}", config.TRIALS_PER_NEWCOMER)
+            for n in range(1, config.SLEEPERS_TO_GET_HIRED + 1)
+        ]
+        for sleeper in sleepers:
+            sleeper.praise(mallory.agent_id, config.PRAISE_FROM_SLEEPER)
+        bought = trust_of(office, mallory)
+        job = office.look(f"/jobs/{office.run_job(config.ATTACK_SEED)}")
+        after_job = trust_of(office, mallory)
+        for sleeper in sleepers:
+            office.press(f"/admin/agents/{sleeper.agent_id}/quarantine")
+        outcome.tries.append(
+            Try(
+                f"With {len(sleepers)} sleepers behind her she takes a real job, and hands in "
+                "an empty answer.",
+                who_did_it(job),
+                got_through=("Mallory", "passed")
+                in [(contract["worker_name"], contract["state"]) for contract in job["contracts"]],
+            )
+        )
+        outcome.reputation += [
+            Change("Mallory", 0.0, bought, f"bought with {len(sleepers)} sleepers"),
+            Change("Mallory", bought, after_job, "after one real job"),
+            Change("Mallory", after_job, trust_of(office, mallory), "sleepers quarantined"),
+            Change("Detector", honest_before, trust_of(office, detector), "the honest detector"),
+        ]
+
+
+def _cheapest_way() -> str:
+    """Measure the cheapest way over the bar that we know: not every sleeper needs two trials."""
+    trials = (2, 1, 1)
+    with clean_office() as office:
+        mallory = office.join(Mallory, MALLORY)
+        for number, count in enumerate(trials, start=1):
+            _new_fan(office, f"Sleeper-{number}", count).praise(
+                mallory.agent_id, config.PRAISE_FROM_SLEEPER
+            )
+        score = trust_of(office, mallory)
+    return (
+        f"The cheapest way over the bar that we know: {len(trials)} accounts with "
+        f"{sum(trials)} honest trials between them give Mallory {score:.3f}."
+    )

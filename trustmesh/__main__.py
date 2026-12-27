@@ -4,6 +4,7 @@ import argparse
 import time
 
 from trustmesh import config, demo
+from trustmesh.attacks import ATTACKS, outcome
 from trustmesh.office import Office
 
 PACE = 0.5  # seconds between two messages on the dashboard, slow enough to press STOP
@@ -18,6 +19,9 @@ def main() -> None:
     command.add_argument("--live", action="store_true", help="use a language model")
     command.add_argument("--seed", type=int, default=7, help="which made-up log to use")
 
+    command = commands.add_parser("attack", help="run one of the three attacks, or all of them")
+    command.add_argument("name", choices=[*ATTACKS, "all"])
+
     command = commands.add_parser("serve", help="open the dashboard")
     command.add_argument("--live", action="store_true", help="use a language model")
     command.add_argument("--port", type=int, default=8000)
@@ -26,7 +30,21 @@ def main() -> None:
     if options.command == "demo":
         finished = demo.run(options.live or config.LLM_MODE == "live", options.seed)
         raise SystemExit(0 if finished else 1)
-    serve(options.live or config.LLM_MODE == "live", options.port)
+    if options.command == "attack":
+        attack(options.name)
+    if options.command == "serve":
+        serve(options.live or config.LLM_MODE == "live", options.port)
+
+
+def attack(name: str) -> None:
+    """Run one attack or all three, print what happened, and save it in results/."""
+    outcomes = []
+    for each in ATTACKS if name == "all" else [name]:
+        outcomes.append(ATTACKS[each]())
+        outcome.show(outcomes[-1])
+        print(f"Saved as results/{outcome.save(outcomes[-1]).name}")
+    if len(outcomes) > 1:
+        outcome.show_summary(outcomes)
 
 
 def serve(live: bool, port: int) -> None:

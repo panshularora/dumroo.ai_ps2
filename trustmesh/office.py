@@ -119,6 +119,11 @@ class Office:
         reply.raise_for_status()
         return reply.json()
 
+    def press(self, path: str) -> None:
+        """Press one of the owner's buttons, for example /admin/stop-all."""
+        reply = self.http.post(path, headers={"X-Admin-Token": self.admin_token})
+        reply.raise_for_status()
+
     # --- Jobs -------------------------------------------------------------------------------
 
     def start_job(self, seed: int) -> str:

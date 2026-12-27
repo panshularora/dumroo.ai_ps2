@@ -51,9 +51,9 @@ def ask(prompt: str, shape: type[Answer]) -> Answer | None:
         usage.replayed += 1
     else:
         text = _call_model(prompt)
-        entry = {"model": config.LLM_MODEL, "prompt": prompt, "answer": text}
+        entry = json.dumps({"model": config.LLM_MODEL, "prompt": prompt, "answer": text}, indent=2)
         recording.parent.mkdir(exist_ok=True)
-        recording.write_text(json.dumps(entry, indent=2) + "\n", encoding="utf-8")
+        recording.write_text(entry + "\n", encoding="utf-8", newline="\n")
     try:
         return shape.model_validate_json(text)
     except ValidationError:

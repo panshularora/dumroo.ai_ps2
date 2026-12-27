@@ -49,3 +49,12 @@ ATTACKERS_IN_LOG = 4
 PEOPLE_IN_LOG = 38
 PEOPLE_IN_TRIAL = 8  # a trial log is smaller, and all of its attackers are planted
 CANARIES = 3  # planted in every log; the network refuses a contract with fewer
+
+# --- The attacks ----------------------------------------------------------------------------
+ATTACK_SEED = 7
+EMPTY_ACCOUNTS = 10
+PRAISE_FROM_EMPTY = 5  # contracts and reviews from each empty account
+SLEEPERS = 6
+PRAISE_FROM_SLEEPER = 8  # more would hardly help: each repeat counts half as much
+SLEEPERS_TO_GET_HIRED = 4
+MEASURED_LOGS = 200  # for the rate at which half-done work is caught

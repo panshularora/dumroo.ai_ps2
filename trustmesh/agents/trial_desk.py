@@ -18,22 +18,28 @@ class TrialDesk(Agent):
     def test(self, worker_id: str, capability: str) -> bool:
         """Give one agent its trials, each with a new log. It has to pass all of them."""
         for _ in range(config.TRIALS_PER_NEWCOMER):
-            work_input, answer_key = _make_trial(capability)
-            contract_id = self.send(
-                "contract.offer",
-                worker_id=worker_id,
-                capability=capability,
-                stake="trial",
-                input=work_input,
-                answer_key=answer_key,
-            )["contract_id"]
-            self.office.deliver(worker_id, contract_id)
+            contract_id = give_small_job(self, worker_id, capability)
             if self.send("contract.read", contract_id=contract_id)["state"] != "passed":
                 return False
         return True
 
 
-def _make_trial(capability: str) -> tuple[dict, list[dict]]:
+def give_small_job(requester: Agent, worker_id: str, capability: str) -> str:
+    """Offer a small contract, let the worker do it, and return the ID of the contract."""
+    work_input, answer_key = _make_small_job(capability)
+    contract_id = requester.send(
+        "contract.offer",
+        worker_id=worker_id,
+        capability=capability,
+        stake="trial",
+        input=work_input,
+        answer_key=answer_key,
+    )["contract_id"]
+    requester.office.deliver(worker_id, contract_id)
+    return contract_id
+
+
+def _make_small_job(capability: str) -> tuple[dict, list[dict]]:
     """Make up a small piece of work. The seed is random, so nobody can prepare for it."""
     seed = secrets.randbelow(10**9)
     if capability == "log.detect":
