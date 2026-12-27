@@ -64,8 +64,8 @@ def _call_model(prompt: str) -> str:
     """Send one question to any endpoint that speaks the OpenAI chat format."""
     if not config.LLM_BASE_URL:
         raise ModelError(
-            "live mode has no recorded answer for this question and LLM_BASE_URL is not set. "
-            "Fill in .env, or use LLM_MODE=rules"
+            "live mode has no recorded answer for this question, and LLM_BASE_URL is not set. "
+            "Fill in .env, or run it in rules mode"
         )
     if usage.calls >= config.MAX_MODEL_CALLS:
         raise ModelError(f"this job has used up its {config.MAX_MODEL_CALLS} model calls")
@@ -76,6 +76,8 @@ def _call_model(prompt: str) -> str:
         "temperature": 0,
         "response_format": {"type": "json_object"},
     }
+    if config.LLM_REASONING:
+        question["reasoning_effort"] = config.LLM_REASONING
     headers = {"Authorization": f"Bearer {config.LLM_API_KEY}"} if config.LLM_API_KEY else {}
     url = f"{config.LLM_BASE_URL.rstrip('/')}/chat/completions"
     try:

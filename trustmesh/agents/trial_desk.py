@@ -11,9 +11,13 @@ class TrialDesk(Agent):
 
     def hold_trials(self, capability: str) -> bool:
         """Test newcomers, one at a time, until one of them passes. Say whether anybody did."""
-        offers = self.send("discover", capability=capability, stake="trial")["considered"]
-        newcomers = [a for a in offers if a["left_out"] is None and a["is_new"]]
-        return any(self.test(agent["agent_id"], capability) for agent in newcomers)
+        tried: list[str] = []
+        question = {"capability": capability, "stake": "trial", "exclude": tried}
+        while newcomer := self.send("discover", **question)["choice"]:
+            if self.test(newcomer["agent_id"], capability):
+                return True
+            tried.append(newcomer["agent_id"])
+        return False
 
     def test(self, worker_id: str, capability: str) -> bool:
         """Give one agent its trials, each with a new log. It has to pass all of them."""

@@ -1,0 +1,5 @@
+{
+  "model": "qwen3.5:4b",
+  "prompt": "You lead a team of agents. Split this goal into steps that you can hire others for.\n\nGoal: Find out who attacked our server last night, and write it up.\n\nThe kinds of work you can hire:\n- log.detect: finds suspicious addresses in a login log\n- report.write: writes a report from the findings of an earlier step\n\nAnswer with JSON only: {\"steps\": [{\"capability\": \"...\", \"why\": \"...\"}]}",
+  "answer": "{\"steps\": [{\"capability\": \"log.detect\", \"why\": \"To identify suspicious login addresses and determine who attacked the server.\"}, {\"capability\": \"report.write\", \"why\": \"To document the findings and create a formal report about the attack.\"}]}"
+}

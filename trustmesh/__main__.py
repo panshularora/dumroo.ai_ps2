@@ -1,6 +1,7 @@
 """The command line. Start with: python -m trustmesh demo."""
 
 import argparse
+import sys
 import time
 from pathlib import Path
 
@@ -8,8 +9,6 @@ from trustmesh import config, demo, receipts
 from trustmesh.attacks import ATTACKS, outcome
 from trustmesh.db import Database
 from trustmesh.office import Office
-
-PACE = 0.5  # seconds between two messages on the dashboard, slow enough to press STOP
 
 
 def main() -> None:
@@ -32,6 +31,7 @@ def main() -> None:
     command.add_argument("folder", nargs="?", type=Path, default=Path("data/demo"))
 
     options = parser.parse_args()
+    sys.stdout.reconfigure(errors="replace")  # a model may use letters that a console cannot show
     if options.command == "demo":
         finished = demo.run(options.live or config.LLM_MODE == "live", options.seed)
         raise SystemExit(0 if finished else 1)
@@ -58,7 +58,7 @@ def serve(live: bool, port: int) -> None:
     """Run the network with its dashboard until somebody presses Ctrl+C."""
     with Office(config.ROOT / "data" / "serve", live=live, port=port) as office:
         office.bring_in_everybody()
-        office.pace = PACE
+        office.pace = config.DASHBOARD_PACE
         print(f"Dashboard:    {office.url}")
         print(f"Admin token:  {office.admin_token}")
         print(f"Mode:         {'live' if live else 'rules'}")

@@ -56,7 +56,7 @@ settled. Every number in the spec's score table was recalculated and is right.
 1. Private keys stay with the agents. The network only sees public keys.
 2. Three functions can write trust evidence: a pass, a failure, an identity strike. Nothing else can.
 3. Everything a worker **says** is checked by code. What it **leaves out** is caught by canaries.
-4. Every refusal has a reason code and is logged.
+4. Every refusal has a reason code, and every refused message is logged.
 5. Names and log text from outside never reach the model, and never reach the page as HTML.
 
 ## 4. Milestones

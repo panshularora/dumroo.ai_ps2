@@ -57,6 +57,12 @@ def test_every_other_reason(office):
     }
 
 
+def test_only_newcomers_are_offered_a_trial(full_office):
+    choice, reasons = considered(full_office, stake="trial")
+    assert choice["display_name"] == "Detector-B"
+    assert reasons["Detector"] == "is not a newcomer"
+
+
 def test_the_bar_also_holds_when_somebody_is_hired_directly(office):
     """Discovery is only advice. The same rules hold for an offer that skips it."""
     stranger = join(office, "Stranger", with_trials=False)

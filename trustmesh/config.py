@@ -14,7 +14,8 @@ if LLM_MODE not in ("rules", "live"):
     raise SystemExit(f"LLM_MODE has to be rules or live, not {LLM_MODE!r}")
 LLM_BASE_URL = os.getenv("LLM_BASE_URL") or ""
 LLM_API_KEY = os.getenv("LLM_API_KEY") or ""
-LLM_MODEL = os.getenv("LLM_MODEL") or "qwen2.5:7b"  # the model that llm_cache/ was recorded with
+LLM_MODEL = os.getenv("LLM_MODEL") or "qwen3.5:4b"  # the model that llm_cache/ was recorded with
+LLM_REASONING = os.getenv("LLM_REASONING") or ""  # for models that think first: none, low, high
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN") or ""  # empty: the server makes one and prints it
 CACHE_FOLDER = ROOT / "llm_cache"
 MAX_MODEL_CALLS = 6  # for one job: three when all goes well, the rest for second attempts
@@ -38,6 +39,7 @@ MIN_TRUST = {"trial": 0.0, "normal": 0.35}
 TRIALS_PER_NEWCOMER = 2
 MAX_ATTEMPTS = 3
 ATTEMPT_SECONDS = float(os.getenv("ATTEMPT_SECONDS") or 20)
+DASHBOARD_PACE = 0.5  # seconds before each message, slow enough for a person to press STOP
 
 # --- The login log --------------------------------------------------------------------------
 BRUTE_FORCE_FAILURES = 8  # failures on one user

@@ -32,8 +32,8 @@ TRIAL_DESK = Profile("Trial Desk", "trustmesh", "Tests newcomers", ["trial.run"]
 LEAD = Profile("Lead", "northwind", "Runs investigations", ["incident.lead"], ["hire:agents"])
 DETECTOR = Profile("Detector", "pixel-labs", "Finds attackers in logs", DETECT, ["read:logs"])
 REPORTER = Profile("Reporter", "quill-works", "Writes reports", WRITE, ["write:report"])
-DETECTOR_B = Profile("Detector-B", "bluebird", "Finds attackers in logs", DETECT, ["read:logs"])
-REPORTER_B = Profile("Reporter-B", "papermill", "Writes reports", WRITE, ["write:report"])
+DETECTOR_B = Profile("Detector-B", "bluebird", "Counts failed logins", DETECT, ["read:logs"])
+REPORTER_B = Profile("Reporter-B", "papermill", "Fills in a template", WRITE, ["write:report"])
 ARCHIVIST = Profile("Archivist", "old-records", "Never asked to read our logs", DETECT, [])
 
 
@@ -89,11 +89,15 @@ class Office:
         return agent
 
     def bring_in_everybody(self) -> None:
-        """Fill the network with the usual agents. Only two of them have earned trust so far."""
+        """Fill the network with the usual agents. Only two of them have earned trust so far.
+
+        The newcomers are plain scripts, also in live mode. The network does not care how an
+        agent works, and the one that takes over must not repeat the mistake of the same model.
+        """
         self.join(Detector, DETECTOR, with_trials=True)
         self.join(Reporter, REPORTER, with_trials=True)
-        self.join(Detector, DETECTOR_B)
-        self.join(Reporter, REPORTER_B)
+        self.join(Detector, DETECTOR_B).is_script = True
+        self.join(Reporter, REPORTER_B).is_script = True
         self.join(Detector, ARCHIVIST)
 
     def deliver(self, worker_id: str, contract_id: str) -> None:

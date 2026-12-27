@@ -281,7 +281,7 @@ function table(columns, rows) {
 function showReport(job) {
   shownJob = job.job_id;
   if (!job.report) {
-    $("report").replaceChildren(`The job is ${job.status}: ${job.reason}.`);
+    $("report").replaceChildren(`The job ${job.status}: ${job.reason}.`);
     return;
   }
   $("report").className = "";

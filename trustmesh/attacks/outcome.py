@@ -115,7 +115,8 @@ def who_did_it(job: dict) -> str:
             failed = [check["name"] for check in contract["checks"] if not check["passed"]]
             because = f" ({' and '.join(failed)})" if failed else ""
             steps.append(f"{contract['worker_name']} {contract['state']}{because}")
-    return f"{', then '.join(steps)}. The job is {job['status']}."
+    ending = "is done" if job["status"] == "done" else job["status"]
+    return f"{', then '.join(steps)}. The job {ending}."
 
 
 def status_of(office: Office, agent: Agent) -> str:

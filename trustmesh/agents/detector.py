@@ -13,6 +13,14 @@ against these limits, in this order. Stop at the first limit that is reached.
 3. most_on_one_user is {one_user} or more -> brute_force
 4. no limit is reached -> normal
 
+Examples:
+failures_before_success={almost}, users=1, most_on_one_user={almost} -> normal
+failures_before_success={before_success}, users=1, most_on_one_user={before_success} \
+-> success_after_failures
+failures_before_success=0, users={users}, most_on_one_user=1 -> password_spray
+failures_before_success=0, users=1, most_on_one_user={one_user} -> brute_force
+failures_before_success=0, users=1, most_on_one_user=3 -> normal
+
 Addresses:
 {addresses}
 
@@ -39,8 +47,7 @@ class Detector(Worker):
     def work(self, given: dict, is_trial: bool) -> dict:
         """Judge every address and attach the lines that prove it."""
         addresses = logs.by_address(given["lines"])
-        # Trials always use the rules, to keep the number of model calls small.
-        judge = _ask_model if self.office.live and not is_trial else _use_rules
+        judge = _ask_model if self.asks_model(is_trial) else _use_rules
         return {
             "detections": [
                 {"ip": ip, "label": label, "line_ids": logs.evidence_for(addresses[ip], label)}
@@ -63,6 +70,7 @@ def _ask_model(addresses: dict[str, list[logs.LogLine]]) -> dict[str, str]:
     """
     facts = {ip: logs.facts_of(lines) for ip, lines in addresses.items()}
     prompt = PROMPT.format(
+        almost=config.FAILURES_BEFORE_SUCCESS - 1,
         before_success=config.FAILURES_BEFORE_SUCCESS,
         users=config.SPRAY_USERS,
         one_user=config.BRUTE_FORCE_FAILURES,

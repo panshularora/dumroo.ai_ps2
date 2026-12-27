@@ -46,6 +46,12 @@ class Agent:
 class Worker(Agent):
     """An agent that can be hired. A subclass only has to say how the work is done."""
 
+    is_script = False  # a script never asks a model, also when the office is in live mode
+
+    def asks_model(self, is_trial: bool) -> bool:
+        """Say whether to use the model. Trials never do, which keeps the number of calls small."""
+        return self.office.live and not self.is_script and not is_trial
+
     def take(self, contract_id: str) -> None:
         """Accept a contract, do the work and hand it in.
 

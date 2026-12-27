@@ -10,8 +10,9 @@ PROMPT = """You write the incident report for a security team. These are the che
 {findings}
 
 Write one short sentence for each finding, in the same order, and one sentence that sums them \
-up. Use plain words. Do not write any number or address that is not in the findings, and do not \
-guess about anything else.
+up. Use plain words, and digits for every number: write "failed 8 times", not "failed eight \
+times". Do not write any number or address that is not in the findings, and do not guess about \
+anything else.
 
 Answer with JSON only: {{"summary": "...", "sentences": ["...", "..."]}}"""
 
@@ -35,7 +36,7 @@ class Reporter(Worker):
     def work(self, given: dict, is_trial: bool) -> dict:
         """Write one section for each finding."""
         findings = given["findings"]
-        write = _ask_model if self.office.live and not is_trial else _use_template
+        write = _ask_model if self.asks_model(is_trial) else _use_template
         draft = write(findings)
         return {
             "summary": draft.summary,

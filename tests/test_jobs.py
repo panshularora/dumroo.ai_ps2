@@ -52,6 +52,18 @@ def test_when_the_best_agent_is_paused_a_newcomer_is_tested_and_hired(full_offic
     assert full_office.score(full_office.by_name["Detector-B"]) == 0.556
 
 
+def test_newcomers_are_tested_until_one_of_them_passes(full_office):
+    """The first one does bad work, the second one never answers, and the third one is good."""
+    pause(full_office, "Detector")
+    for name in ("Silent", "Detector-C"):
+        profile = Profile(name, f"{name}-owner", "", ["log.detect"], ["read:logs"])
+        full_office.by_name[name] = full_office.join(Detector, profile)
+    full_office.by_name["Detector-B"].work = lambda given, is_trial: {"detections": []}
+    full_office.by_name["Silent"].take = lambda contract_id: None
+    job = result_of(full_office, full_office.run_job(7))
+    assert workers_of(job)[0] == ("Detector-C", "passed")
+
+
 def test_when_nobody_can_do_it_the_job_ends_with_the_reason(full_office):
     pause(full_office, "Detector")
     pause(full_office, "Detector-B")

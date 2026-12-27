@@ -71,5 +71,6 @@ def close(
         "UPDATE jobs SET status = ?, reason = ?, result = ?, finished_at = ? WHERE job_id = ?",
         (status, reason, json.dumps(result), clock.now(), job_id),
     )
-    message = f"The job is {status}." + (f" Reason: {reason}." if reason else "")
+    message = "The job is done." if status == "done" else f"The job {status}."
+    message += f" Reason: {reason}." if reason else ""
     log_event(conn, "job", message, job_id=job_id)

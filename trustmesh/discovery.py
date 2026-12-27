@@ -23,8 +23,7 @@ def discover(conn: sqlite3.Connection, requester: sqlite3.Row, body: dict) -> di
             "agent_id": agent["agent_id"],
             "display_name": agent["display_name"],
             "score": trust.score_of(conn, agent["agent_id"], wanted.capability),
-            "is_new": not trust.evidence_for(conn, agent["agent_id"], wanted.capability),
-            "left_out": _why_not_for(requester, agent, wanted)
+            "left_out": _why_not_for(conn, requester, agent, wanted)
             or why_unfit(conn, agent, wanted.capability, wanted.stake),
         }
         for agent in conn.execute("SELECT * FROM agents ORDER BY rowid").fetchall()
@@ -63,7 +62,9 @@ def why_unfit(
     return None
 
 
-def _why_not_for(requester: sqlite3.Row, agent: sqlite3.Row, wanted: Discover) -> str | None:
+def _why_not_for(
+    conn: sqlite3.Connection, requester: sqlite3.Row, agent: sqlite3.Row, wanted: Discover
+) -> str | None:
     """Give the reason why an agent does not suit this requester, or None if it does."""
     if agent["agent_id"] == requester["agent_id"]:
         return "is the one who is asking"
@@ -71,6 +72,9 @@ def _why_not_for(requester: sqlite3.Row, agent: sqlite3.Row, wanted: Discover) -
         return "has the same owner as the one who is asking"
     if agent["agent_id"] in wanted.exclude:
         return "already tried this job"
+    is_known = trust.evidence_for(conn, agent["agent_id"], wanted.capability)
+    if wanted.stake == "trial" and is_known:
+        return "is not a newcomer"
     return None
 
 

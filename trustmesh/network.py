@@ -1,7 +1,7 @@
 """The front door of the network. Everything an agent does comes in through here.
 
-An agent is known by its key, never by its name. Every message is checked in the same order,
-and every refusal has a reason code and is logged.
+An agent is known by its key, never by its name. Every message is checked in the same order.
+Every refusal has a reason code, and a message that is refused is logged.
 """
 
 import json
