@@ -63,6 +63,8 @@ All tests were green when it started. These are its ten main findings, and all o
 - The first dashboard rebuilt every agent card once a second, so a click could get lost.
 - When the network itself quarantined an agent, the log said that "a person" had done it.
 - One test did not check what its name said.
+- The first film said that Detector's late answer was refused, but its picture showed the refusal of
+  another message. The film was made again, and now shows what it says.
 - The limits for an attack stood in the log generator as well as in the settings, so changing the
   settings would have broken the tests.
 

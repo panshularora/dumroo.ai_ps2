@@ -6,6 +6,9 @@ log together, and then the network faces three attacks that you can run yourself
 
 ![The dashboard after a job: every agent with its trust, every decision with its reason, and the report](docs/dashboard.png)
 
+A short film (under three minutes, no sound) shows a job, all three attacks and STOP ALL:
+[docs/demo.mp4](docs/demo.mp4).
+
 ## Set it up
 
 You need Python 3.11 or newer. Nothing else: no API key, no other service.
