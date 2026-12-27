@@ -5,6 +5,7 @@ import pytest
 from trustmesh import control
 from trustmesh.agents.base import Profile
 from trustmesh.agents.detector import Detector
+from trustmesh.agents.trial_desk import give_small_job
 from trustmesh.models import Refused
 
 
@@ -61,6 +62,23 @@ def test_only_newcomers_are_offered_a_trial(full_office):
     choice, reasons = considered(full_office, stake="trial")
     assert choice["display_name"] == "Detector-B"
     assert reasons["Detector"] == "is not a newcomer"
+
+
+def test_agents_of_a_quarantined_judge_are_newcomers_again(full_office):
+    """Their trust is gone with the judge, and this way they can earn it a second time."""
+    with full_office.network.db.transaction() as conn:
+        control.change_agent(conn, full_office.trial_desk.agent_id, "quarantine")
+    assert considered(full_office, stake="trial")[1]["Detector"] is None
+
+
+@pytest.mark.parametrize("trials", [False, True])
+def test_work_for_a_stranger_does_not_cost_a_newcomer_its_trials(office, trials):
+    """Neither a free account nor one that has earned some trust can lock a newcomer out."""
+    may_hire = ("read:logs", "hire:agents")
+    stranger = join(office, "Stranger", permissions=may_hire, with_trials=trials)
+    newcomer = join(office, "Newcomer", with_trials=False)
+    give_small_job(stranger, newcomer.agent_id, "log.detect")
+    assert considered(office, stake="trial")[1]["Newcomer"] is None
 
 
 def test_the_bar_also_holds_when_somebody_is_hired_directly(office):

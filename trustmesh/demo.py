@@ -80,6 +80,8 @@ def _show_report(job: dict) -> None:
         print("\n" + textwrap.fill(text, WIDTH, subsequent_indent="    "))
         proof = f"Proof: {' '.join(lines_of[section['finding_id']])}"
         print(textwrap.fill(proof, WIDTH, initial_indent="    ", subsequent_indent="    "))
+    if not job["findings"]:
+        return
     first = job["findings"][0]
     print(f"\nThe log lines behind {first['finding_id']}:")
     for line in job["lines"]:
@@ -88,7 +90,7 @@ def _show_report(job: dict) -> None:
 
 
 def _compare_with_truth(job: dict, seed: int) -> None:
-    """Only the log generator knows the right answer. No agent and no check ever sees it."""
+    """Only the log generator knows the right answer. No worker and no check ever sees it."""
     _title("Is it right?")
     _, truth = logs.generate(seed)
     found = {finding["ip"]: finding["label"] for finding in job["findings"]}

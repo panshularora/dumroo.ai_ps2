@@ -1,12 +1,13 @@
-"""Receipts, our own extra feature: a signed copy of everything that ever moved trust.
+"""Receipts, our own extra feature: a signed copy of every checked contract and every review.
 
 A score is calculated from rows in a database, so whoever can edit that file could edit a
 reputation. Receipts make that visible. Each one is signed by the network and holds the
 fingerprint of the one before it, so a row cannot be changed, added or removed unnoticed.
 
 The limits: the network signs its own receipts, so this shows later changes and not a dishonest
-network. The list of agents is not covered. And if the newest rows are cut off together with
-their receipts, only somebody who wrote down the last fingerprint will notice.
+network. The list of agents is not covered, so nobody notices if a quarantine is lifted by hand.
+And if the newest rows are cut off together with their receipts, only somebody who wrote down the
+last fingerprint will notice.
 """
 
 import hashlib

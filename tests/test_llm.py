@@ -1,6 +1,7 @@
 """Live mode: recorded answers, a hard limit on calls, and never a silent switch to the rules."""
 
 import json
+import re
 
 import httpx
 import pytest
@@ -74,15 +75,38 @@ def test_a_question_without_recording_and_without_model_is_an_error(model, monke
 def test_the_number_of_calls_is_limited(model):
     for number in range(config.MAX_MODEL_CALLS):
         llm.ask(f"question {number}", Verdicts)
-    with pytest.raises(llm.ModelError, match="used up its 6 model calls"):
+    with pytest.raises(llm.ModelError, match="used up its 3 model calls"):
         llm.ask("one more", Verdicts)
     assert len(model.questions) == config.MAX_MODEL_CALLS
 
 
-@pytest.mark.parametrize("answer", ["not json", '{"verdicts": "none"}', "[]"])
-def test_an_answer_of_the_wrong_shape_is_no_answer(model, answer):
+@pytest.mark.parametrize("answer", ["not json", '{"verdicts": "none"}', "[]", None])
+def test_an_answer_of_the_wrong_shape_is_no_answer_and_is_not_recorded(model, answer):
     model.answer = answer
     assert llm.ask("question", Verdicts) is None
+    model.answer = '{"verdicts": []}'  # next time the model does better, and gets its chance
+    assert llm.ask("question", Verdicts) == Verdicts(verdicts=[])
+
+
+@pytest.mark.parametrize("body", [[], {}, {"choices": []}, {"choices": None}, {"error": "busy"}])
+def test_a_reply_that_makes_no_sense_ends_the_job_with_a_reason(model, monkeypatch, body):
+    reply = httpx.Response(200, json=body, request=httpx.Request("POST", "http://model.example"))
+    monkeypatch.setattr(llm.httpx, "post", lambda *_, **__: reply)
+    with pytest.raises(llm.ModelError, match="the model did not answer"):
+        llm.ask("question", Verdicts)
+
+
+@pytest.mark.parametrize("url", ["http://model.example/v1", "model.example", "http://a b"])
+def test_the_reason_does_not_name_the_address_of_the_model(model, monkeypatch, url):
+    """Everybody can read why a job failed."""
+    monkeypatch.undo()  # from here on it is the real httpx, and nothing listens there
+    monkeypatch.setattr(config, "LLM_BASE_URL", url)
+    refused = httpx.Response(401, request=httpx.Request("POST", "http://model.example/v1"))
+    if url.endswith("/v1"):
+        monkeypatch.setattr(llm.httpx, "post", lambda *_, **__: refused)
+    with pytest.raises(llm.ModelError) as problem:
+        llm.ask("a question that nobody has recorded", Verdicts)
+    assert "example" not in str(problem.value) and "a b" not in str(problem.value)
 
 
 def live_job(tmp_path, seed=7):
@@ -107,9 +131,8 @@ def answer_well(prompt):
         mixed = logs.plant_canaries(lines, 7)
         labels = {ip: logs.label_for(log) for ip, log in logs.by_address(mixed.lines).items()}
         return json.dumps({"verdicts": [{"ip": ip, "label": str(x)} for ip, x in labels.items()]})
-    return json.dumps(
-        {"summary": "Four attackers.", "sentences": ["One.", "Two.", "Three.", "Four."]}
-    )
+    addresses = re.findall(r"address (\S+),", prompt)
+    return json.dumps({"summary": "They tried.", "sentences": [f"{ip} did." for ip in addresses]})
 
 
 def test_a_full_job_takes_three_calls(model, tmp_path):
@@ -148,6 +171,20 @@ def test_when_the_model_is_down_the_job_fails_instead_of_using_the_rules(
     assert "the model did not answer (ConnectError" in job["reason"]
 
 
+def test_when_the_model_goes_down_during_the_work_nobody_takes_over(model, tmp_path):
+    """Detector-B could do it without a model, but then live mode would not be live any more."""
+
+    def answer(prompt):
+        if "security analyst" in prompt:
+            raise httpx.ConnectError("no connection")
+        return answer_well(prompt)
+
+    model.answer = answer
+    job = live_job(tmp_path)
+    assert (job["status"], job["reason"]) == ("failed", "the model did not answer (ConnectError)")
+    assert workers_of(job) == [("Detector", "cancelled")]
+
+
 @pytest.mark.parametrize(
     ("seed", "detectors"),
     [
@@ -171,4 +208,4 @@ def test_user_names_never_reach_the_model(model, tmp_path):
     live_job(tmp_path)
     names = {logs.parse(line).user for line in logs.generate(7)[0]}
     question = next(q for q in model.questions if "security analyst" in str(q["messages"]))
-    assert not names & set(str(question["messages"]).replace("=", " ").split())
+    assert names and not names & set(re.findall(r"[a-z]+", str(question["messages"])))

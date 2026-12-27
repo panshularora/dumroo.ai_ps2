@@ -17,6 +17,13 @@ def test_the_demo_finishes_and_explains_itself(tmp_path, monkeypatch, capsys):
     assert all(address in text for address in truth)
 
 
+def test_a_report_without_findings_can_be_shown(capsys):
+    """This is what is left when a detector hides every real attacker."""
+    report = {"summary": "0 suspicious addresses were found.", "sections": []}
+    demo._show_report({"report": report, "findings": [], "lines": []})
+    assert "0 suspicious addresses" in capsys.readouterr().out
+
+
 def test_a_failed_job_is_reported_as_one(tmp_path, monkeypatch, capsys):
     """Live mode without a recording and without a model must stop, not use the rules."""
     monkeypatch.setattr(config, "ROOT", tmp_path)

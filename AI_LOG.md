@@ -9,9 +9,9 @@ happened are listed.
 | Step | What the AI did | How it was checked |
 |---|---|---|
 | The first build spec | Written together with an AI chat, before any code | Reviewed twice: its numbers were recalculated, and a second AI reviewed it on its own. 17 problems, listed in [docs/PLAN.md](docs/PLAN.md) |
-| Plan, code and tests | A coding agent (Claude Code) wrote them in eight milestones, one commit or more for each | Tests, a linter, and running every command after each milestone |
+| Plan, code and tests | A coding agent (Claude Code) wrote them in eight milestones | Tests, a linter, and running every command after each milestone |
 | Dashboard | Written by the same agent | Used from start to finish in a real browser |
-| Code review | A second agent read the code without having written it | Its findings were tried out before anything was changed |
+| Code review | A second agent that had not written the code tried to break it | Each finding was reproduced first, then fixed, and got a test that fails on the old code |
 | README, one-pager, this log | Drafted by the coding agent | A test compares every trust score in them with the measured results |
 | Inside the product, only with `--live` | A small language model plans the job, labels addresses and words the report | By the network's checks, like any other worker |
 
@@ -32,7 +32,29 @@ No model decides who is hired, whether work is good, or how trust moves. That is
 - The agent that asks for work also writes the answer key. It could have planted a false answer to
   ruin an honest worker. The network now tests the key first.
 
-### In the code
+### In the code, found by the second AI
+
+All tests were green when it started. These are its ten main findings, and all of them were real:
+
+- **Stopping one job could kill the next one.** The end of a stopped job closed everything that was
+  open on the network, also the job that a person had just started.
+- **An agent that crashed took the whole job down, and lost no trust.** One that hung blocked the
+  Lead for ever. Now every agent works in a thread of its own, and the network closes the contract
+  when the time is up.
+- **Some contracts looked fair, but no honest agent could pass them.** An address like `1234.1.1.1`
+  was fine in a log and forbidden in an answer. That is a way to ruin good agents. There is now one
+  rule for addresses, and a test that sends hundreds of strange logs.
+- One tiny contract from a stranger took away a newcomer's right to its trials.
+- The number of a log was easy to guess, and with our generator a worker could then tell planted
+  attackers from real ones. The server now picks a random number.
+- An empty report passed all checks, and so did "It is harmless, no action needed".
+- A late answer was refused, but the failure was never saved: the refusal undid it.
+- An agent that was quarantined and then paused got its fake praise back.
+- A useless answer of the model was recorded, and then came back every time.
+- A newcomer that claimed to belong to the Lead's owner passed its trials, could not be hired, and
+  so kept the next newcomer from being tested.
+
+### In the code, found on the way
 
 - One import line in the web API made the framework unable to read the admin check, and 16 tests
   failed at once.
@@ -50,8 +72,11 @@ No model decides who is hired, whether work is good, or how trust moves. That is
   Code now drops the quiet addresses, and the prompt shows five worked examples.
 - That did not make it perfect. On 12 logs, the model we chose got one address wrong in 3 of them.
   The network's checks caught all 3. `python -m trustmesh demo --live --seed 6` replays one.
-- It wrote "failed eight times", but the check for invented numbers can only read digits. The prompt
-  now asks for digits, and gives an example.
+- It wrote "failed eight times", but the check for invented numbers could only read digits. Fixing
+  that in the prompt went wrong three times. An example with the number 8 made the model write 8 for
+  a finding that had 9. Two stricter wordings made it add up all failures, and it got 31 instead of
+  29. The check caught both, but no prompt could promise digits. So the check now reads number words
+  as well.
 
 ## What was changed or rejected
 
@@ -62,6 +87,12 @@ Suggestions from the reviewing AI that were **not** followed:
   needed shows the trust system better, and nobody has to step in.
 - Make the demo keys from the agent names. Rejected: a key that can be guessed is not a key.
 - Leave the attack buttons off the dashboard. Kept, because judges should be able to press them.
+- Let the network label the whole log by itself, so that no attacker can be left out. Rejected: then
+  the network does the work, and nobody needs a Detector. With real work, nobody has the full
+  answer. So we check every claim, and plant a few answers to catch what is left out.
+- Let no agent join while STOP ALL is on. Rejected: joining is harmless, because it cannot do
+  anything yet, and our own agents could not come back after a restart.
+- Limit the size and the number of messages. Left out for now, and listed in the README.
 
 ### The author's own part
 

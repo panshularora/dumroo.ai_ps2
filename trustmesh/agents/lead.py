@@ -115,7 +115,7 @@ class Lead(Agent):
         raise JobFailed(f"{config.MAX_ATTEMPTS} attempts at {capability} did not work out")
 
     def _find(self, job_id: str, capability: str, tried: list[str]) -> str:
-        """Ask the network who fits best. If nobody does, let the Trial Desk test a newcomer."""
+        """Ask the network who fits best. As long as nobody does, let newcomers be tested."""
         question = {
             "job_id": job_id,
             "capability": capability,
@@ -123,7 +123,7 @@ class Lead(Agent):
             "exclude": tried,
         }
         choice = self.send("discover", **question)["choice"]
-        if choice is None and self.office.hold_trials(capability):
+        while choice is None and self.office.hold_trials(capability):
             choice = self.send("discover", **question)["choice"]
         if choice is None:
             raise JobFailed(f"nobody on the network qualifies for {capability}")

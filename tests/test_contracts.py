@@ -1,12 +1,15 @@
 """The life of a contract: allowed moves, deadlines, reviews, and never counting twice."""
 
 import sqlite3
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
 from trustmesh import config, contracts, logs, trust
 from trustmesh.agents.base import Worker
 from trustmesh.agents.detector import Detector
+from trustmesh.db import insert
 from trustmesh.models import Refused
 from trustmesh.office import DETECTOR
 
@@ -75,16 +78,42 @@ def test_the_database_itself_refuses_a_second_settlement(office, detector, offer
         trust.record_pass(conn, contract, "again")
 
 
+def test_two_requests_at_the_same_moment_wait_for_each_other(db):
+    """Each one reads a number and writes it back plus one. None of them may get lost."""
+
+    def add_one():
+        with db.transaction() as conn:
+            value = int(conn.execute("SELECT value FROM settings").fetchone()["value"])
+            time.sleep(0.01)
+            conn.execute("UPDATE settings SET value = ?", (value + 1,))
+
+    with db.transaction() as conn:
+        insert(conn, "settings", name="number", value="0")
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda _: add_one(), range(8)))
+    with db.transaction() as conn:
+        assert conn.execute("SELECT value FROM settings").fetchone()["value"] == "8"
+
+
 def test_an_answer_that_comes_too_late_counts_as_failed(office, detector, offer, monkeypatch):
     contract_id = offer()
     detector.send("contract.accept", contract_id=contract_id)
     monkeypatch.setattr(config, "ATTEMPT_SECONDS", -1)  # time is up
     with refused_with("wrong_state"):
         detector.send("contract.submit", contract_id=contract_id, output={"detections": []})
+    assert office.score(detector) == 0.231
     seen_by_lead = office.lead.send("contract.read", contract_id=contract_id)
     assert seen_by_lead["state"] == "failed"
     assert seen_by_lead["checks"][0]["name"] == "on_time"
+
+
+def test_saying_nothing_is_a_failure_even_if_nobody_asks(office, detector, offer, monkeypatch):
+    """Otherwise a newcomer could accept trials, read the logs and walk away for free."""
+    detector.send("contract.accept", contract_id=offer())
+    monkeypatch.setattr(config, "ATTEMPT_SECONDS", -1)
+    office.trial_desk.send("discover", capability="report.write", stake="trial")  # not about it
     assert office.score(detector) == 0.231
+    assert "Detector failed the check on_time" in office.messages("settled")[-1]
 
 
 def test_an_offer_that_was_never_accepted_costs_nothing(office, detector, offer, monkeypatch):
@@ -118,7 +147,7 @@ def test_a_false_answer_key_is_refused_before_anybody_can_be_hurt(offer):
 
 
 def test_an_agent_cannot_hire_itself(office, detector):
-    with refused_with("not_qualified"):
+    with refused_with("cannot hire itself"):
         office.lead.send(
             "contract.offer",
             worker_id=office.lead.agent_id,
@@ -147,6 +176,14 @@ def test_a_review_needs_a_settled_contract(office, offer):
         review(office.lead, "made-up")
     with refused_with("no_settled_contract"):
         review(office.lead, offer())  # offered, but not settled
+
+
+@pytest.mark.parametrize("stars", [0, 6, 4.5, "5", True, None])
+def test_stars_go_from_one_to_five(office, detector, offer, stars):
+    contract_id = offer()
+    finish(detector, contract_id)
+    with refused_with("bad_request"):
+        review(office.lead, contract_id, stars=stars)
 
 
 def test_only_the_requester_can_review_and_only_once(office, detector, offer):

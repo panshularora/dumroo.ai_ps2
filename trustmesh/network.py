@@ -1,12 +1,14 @@
 """The front door of the network. Everything an agent does comes in through here.
 
 An agent is known by its key, never by its name. Every message is checked in the same order.
-Every refusal has a reason code, and a message that is refused is logged.
+Every refusal has a reason code and is logged. The exceptions are a failed registration and a
+message of the wrong shape: they name no agent that the network knows.
 """
 
 import json
 import sqlite3
-from collections.abc import Collection
+from collections.abc import Collection, Iterator
+from contextlib import contextmanager
 
 from nacl.signing import SigningKey
 
@@ -84,16 +86,23 @@ class Network:
         """Check a signed message, then do what it asks."""
         envelope = read(Envelope, message)
         try:
-            with self.db.transaction() as conn:  # on its own, so that the nonce stays used
+            with self._transaction() as conn:  # on its own: the nonce stays used, whatever follows
                 self._prove_sender(conn, envelope, message)
-            with self.db.transaction() as conn, receipts.for_new_rows(conn, self.key):
+                contracts.close_late(conn)
+            with self._transaction() as conn:
                 return self._act(conn, envelope)
         except Refused as refusal:
-            with self.db.transaction() as conn, receipts.for_new_rows(conn, self.key):
+            with self._transaction() as conn:
                 _log_refusal(conn, envelope, refusal)
                 if refusal.code == "bad_signature":
                     _strike_impostor(conn, envelope, message)
             raise
+
+    @contextmanager
+    def _transaction(self) -> Iterator[sqlite3.Connection]:
+        """Open a transaction in which every new piece of evidence also gets a receipt."""
+        with self.db.transaction() as conn, receipts.for_new_rows(conn, self.key):
+            yield conn
 
     def _prove_sender(self, conn: sqlite3.Connection, envelope: Envelope, message: dict) -> None:
         """Make sure that this agent wrote exactly this message, just now, and only once."""
@@ -123,7 +132,7 @@ class Network:
         if control.everything_is_stopped(conn):
             raise Refused("agent_stopped", "a person has stopped all agents")
         if agent["status"] != "active":
-            raise Refused("agent_stopped", f"this agent is {agent['status']}")
+            raise Refused("agent_stopped", f"{agent['display_name']} is {agent['status']}")
         if envelope.action not in ACTIONS:
             raise Refused("bad_request", "the network does not know this action")
         permission, handler = ACTIONS[envelope.action]

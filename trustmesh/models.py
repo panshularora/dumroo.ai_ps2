@@ -4,11 +4,18 @@ from typing import Annotated, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-# Plain ASCII, so that no look-alike letter can hide a copied name.
-Name = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]{1,39}$")]
+# One pattern for logs, answers and reports. If they did not agree on what an address is, a
+# contract could look fair and still be impossible to pass.
+ADDRESS = r"[0-9]{1,3}(?:\.[0-9]{1,3}){3}"
+
+# Plain ASCII without odd spaces, so that a copied name is easy to notice. It proves nothing.
+Name = Annotated[
+    str, Field(min_length=2, max_length=40, pattern=r"^[A-Za-z0-9]+(?:[ ._-][A-Za-z0-9]+)*$")
+]
 Term = Annotated[str, Field(pattern=r"^[a-z]+[.:][a-z]+$")]  # log.detect, read:logs
 Text = Annotated[str, Field(max_length=300)]
-Address = Annotated[str, Field(pattern=r"^\d{1,3}(\.\d{1,3}){3}$")]
+Address = Annotated[str, Field(pattern=f"^{ADDRESS}$")]
+Count = Annotated[int, Field(ge=0)]
 Label = Literal["success_after_failures", "password_spray", "brute_force"]
 Stake = Literal["trial", "normal"]
 
@@ -53,7 +60,7 @@ class Registration(Strict):
     description: Text
     capabilities: Annotated[list[Term], Field(min_length=1, max_length=5)]
     permissions: list[Term]  # what it asks for; the network decides what it gets
-    nonce: Text
+    nonce: Text  # not remembered: a key can register only once anyway
     ts: Text
     signature: Text
 
@@ -62,7 +69,7 @@ class Envelope(Strict):
     """The signed wrapper around every action."""
 
     agent_id: Text
-    action: Text
+    action: Annotated[str, Field(pattern=r"^[a-z.]{1,40}$")]
     body: dict
     nonce: Annotated[str, Field(min_length=8, max_length=64)]
     ts: Text
@@ -146,8 +153,8 @@ class Finding(Strict):
     finding_id: Annotated[str, Field(pattern=r"^F\d+$")]
     ip: Address
     label: Label
-    failures: int
-    users: int
+    failures: Count
+    users: Count
     line_ids: list[str]
 
 
@@ -169,7 +176,7 @@ class Section(Strict):
 class ReportOutput(Strict):
     """What a reporter hands in."""
 
-    summary: str
+    summary: Annotated[str, Field(min_length=1)]
     sections: list[Section]
 
 

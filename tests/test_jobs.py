@@ -1,11 +1,16 @@
 """Three agents finish a real job together, also when something goes wrong."""
 
+import threading
+
 import pytest
+from nacl.signing import SigningKey
 
 from trustmesh import config, control, jobs, logs, views
 from trustmesh.agents.base import Agent, Profile
 from trustmesh.agents.detector import Detector
+from trustmesh.agents.reporter import Reporter
 from trustmesh.models import Refused
+from trustmesh.office import DETECTOR_B, REPORTER
 
 
 def result_of(office, job_id):
@@ -42,6 +47,27 @@ def test_every_finding_points_at_the_right_lines_of_the_real_log(full_office):
 def test_many_different_jobs_in_a_row(full_office):
     for seed in range(10):
         assert result_of(full_office, full_office.run_job(seed))["status"] == "done"
+
+
+def test_an_agent_that_failed_is_not_asked_again_for_the_same_job(full_office):
+    """Not even if it has earned so much trust that it is still above the bar."""
+    detector = full_office.by_name["Detector"]
+    full_office.run_job(1)
+    full_office.run_job(2)
+    detector.work = lambda given, is_trial: {"detections": []}
+    job = result_of(full_office, full_office.run_job(3))
+    assert full_office.score(detector) == 0.375
+    assert workers_of(job)[:2] == [("Detector", "failed"), ("Detector-B", "passed")]
+
+
+def test_the_lead_reviews_good_and_bad_work(full_office):
+    full_office.by_name["Detector"].work = lambda given, is_trial: {"detections": []}
+    full_office.run_job(7)
+    assert full_office.messages("review") == [
+        "Lead gave Detector 1 of 5 stars.",
+        "Lead gave Detector-B 5 of 5 stars.",
+        "Lead gave Reporter 5 of 5 stars.",
+    ]
 
 
 def test_when_the_best_agent_is_paused_a_newcomer_is_tested_and_hired(full_office):
@@ -83,6 +109,64 @@ def test_a_worker_that_walks_away_is_replaced(full_office, monkeypatch):
     assert workers_of(job)[:2] == [("Detector", "failed"), ("Detector-B", "passed")]
     assert job["status"] == "done"
     assert full_office.score(lazy) == 0.231
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_a_worker_that_crashes_is_replaced(full_office, monkeypatch):
+    def crash(given, is_trial):
+        raise KeyError("a bug in the agent")
+
+    monkeypatch.setattr(config, "ATTEMPT_SECONDS", 1)
+    full_office.by_name["Detector"].work = crash
+    job = result_of(full_office, full_office.run_job(7))
+    assert workers_of(job)[:2] == [("Detector", "failed"), ("Detector-B", "passed")]
+    assert job["status"] == "done"
+
+
+def test_a_worker_that_hangs_is_replaced(full_office, monkeypatch):
+    """Nobody waits for it longer than the contract allows."""
+    let_go = threading.Event()
+    detector = full_office.by_name["Detector"]
+    came_back = []
+
+    def hang(given, is_trial):
+        let_go.wait(10)
+        came_back.append("too late")
+        return {"detections": []}
+
+    monkeypatch.setattr(config, "ATTEMPT_SECONDS", 1)
+    detector.work = hang
+    job = result_of(full_office, full_office.run_job(7))
+    assert came_back == []  # the job was done without it
+    let_go.set()
+    assert workers_of(job)[:2] == [("Detector", "failed"), ("Detector-B", "passed")]
+    assert full_office.score(detector) == 0.231
+
+
+def test_an_agent_from_another_computer_does_not_get_in_the_way(full_office):
+    """It can join and be offered a trial, but nobody here can give it its turn."""
+    profile = Profile("Outsider", "elsewhere", "", ["log.detect"], ["read:logs"])
+    pause(full_office, "Detector")
+    pause(full_office, "Detector-B")
+    Detector(profile, SigningKey.generate(), full_office).register()
+    full_office.join(Detector, Profile("Late", "late", "", ["log.detect"], ["read:logs"]))
+    job = result_of(full_office, full_office.run_job(7))
+    assert workers_of(job)[0] == ("Late", "passed")
+
+
+def test_a_newcomer_that_the_lead_may_not_hire_does_not_block_the_next_one(office):
+    """It says that it belongs to the owner of the Lead. It passes its trials, and is no help."""
+    office.join(Reporter, REPORTER, with_trials=True)
+    office.join(Detector, Profile("Cuckoo", "northwind", "", ["log.detect"], ["read:logs"]))
+    office.join(Detector, DETECTOR_B)
+    job = result_of(office, office.run_job(7))
+    assert workers_of(job)[0] == ("Detector-B", "passed")
+
+
+def test_two_agents_in_one_office_need_different_names(full_office):
+    """The key file has the name of the agent, so they would share one key."""
+    with pytest.raises(ValueError, match="Detector-B already has a desk"):
+        full_office.join(Detector, DETECTOR_B)
 
 
 def test_after_three_bad_attempts_the_job_ends(office):

@@ -1,6 +1,8 @@
 """Checks that code runs on finished work. Pure functions: no database, no network, no model.
 
-Everything a worker says is checked here. What it leaves out can only be caught by the canaries.
+Every address, label, line and number that a worker hands in is compared with the input. What it
+leaves out can only be caught by the canaries. Whether a sentence makes sense is not checked.
+
 To add a check, write a function like the others and add it to the row in WORK.
 """
 
@@ -11,6 +13,7 @@ from dataclasses import asdict, dataclass
 
 from trustmesh import config, logs
 from trustmesh.models import (
+    ADDRESS,
     DetectInput,
     DetectOutput,
     Finding,
@@ -29,7 +32,7 @@ class CheckResult:
     name: str
     passed: bool
     reason: str  # everybody can read this, so it must never give a canary away
-    private: str = ""  # only the owner of the network can read this
+    private: str = ""  # only for the one who asked for the work, and the owner of the network
 
 
 # --- log.detect -----------------------------------------------------------------------------
@@ -55,8 +58,8 @@ def evidence_supports(given: DetectInput, work: DetectOutput, canaries: dict) ->
         lines = addresses.get(found.ip, [])
         cited = [line for line in lines if line.line_id in found.line_ids]
         claim = f"{found.ip} as {found.label}"
-        if len(cited) != len(set(found.line_ids)):
-            return CheckResult("evidence_supports", False, f"{claim}: cites unrelated lines")
+        if len(cited) != len(found.line_ids):
+            return CheckResult("evidence_supports", False, f"{claim}: cites wrong or double lines")
         if logs.label_for(cited) != found.label:
             return CheckResult("evidence_supports", False, f"{claim}: the lines do not show that")
         if logs.label_for(lines) != found.label:
@@ -89,15 +92,19 @@ def recall(given: DetectInput, work: DetectOutput, canaries: dict) -> CheckResul
 
 # --- report.write ---------------------------------------------------------------------------
 
-ADDRESS = re.compile(r"\d{1,3}(?:\.\d{1,3}){3}")
-LINE_OR_FINDING = re.compile(r"\b[LF]\d+\b")
-NUMBER = re.compile(r"\d+")
+LINE_OR_FINDING = r"\b[LF]\d+\b"
+NUMBER = r"\d+"
+# A small model often writes "eight" for 8, whatever its prompt says, so words are read too.
+# "one" is left out on purpose: it is not always a number, as in "one of them".
+WORDS = """two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen
+           sixteen seventeen eighteen nineteen twenty"""
+DIGITS = {word: str(number) for number, word in enumerate(WORDS.split(), start=2)}
 
 
 def covers_all(given: ReportInput, work: ReportOutput, canaries: dict) -> CheckResult:
-    """Every finding needs exactly one section, with the right address and the right label."""
+    """Every finding needs exactly one section, with the right label, that names the address."""
     expected = Counter((f.finding_id, f.ip, f.label) for f in given.findings)
-    written = Counter((s.finding_id, s.ip, s.label) for s in work.sections)
+    written = Counter((s.finding_id, s.ip, s.label) for s in work.sections if s.ip in s.text)
     wrong = sorted({finding_id for finding_id, _, _ in (expected - written) + (written - expected)})
     if wrong:
         return CheckResult("covers_all", False, f"missing, changed or repeated: {wrong[:3]}")
@@ -122,10 +129,11 @@ def _not_in_findings(text: str, findings: list[Finding]) -> list[str]:
     for finding in findings:
         allowed |= {finding.ip, finding.finding_id, *finding.line_ids}
         allowed |= {str(finding.failures), str(finding.users), str(len(finding.line_ids))}
+    text = re.sub("[A-Za-z]+", lambda word: DIGITS.get(word[0].lower(), word[0]), text)
     mentioned = []
     for pattern in (ADDRESS, LINE_OR_FINDING, NUMBER):  # from specific to general
-        mentioned += pattern.findall(text)
-        text = pattern.sub(" ", text)
+        mentioned += re.findall(pattern, text)
+        text = re.sub(pattern, " ", text)
     return [thing for thing in mentioned if thing not in allowed]
 
 
@@ -143,6 +151,8 @@ class Work:
     min_canaries: int = 0
 
 
+# A new kind of work needs: two shapes in models.py, its checks and a row here, a small job for
+# newcomers in agents/trial_desk.py, an agent that can do it, and that agent's profile in office.py.
 WORK = {
     "log.detect": Work(
         permission="read:logs",
@@ -177,7 +187,8 @@ def why_unfair(capability: str, given: dict, canaries: dict) -> str | None:
     """Say why an honest worker could not pass this contract, or None if it is fair.
 
     The requester writes the answer key. Without this, it could plant a false answer and make
-    any honest worker fail, or plant nothing and let an empty answer pass.
+    any honest worker fail, or plant nothing and let an empty answer pass. The refusal is public,
+    so the reason must not repeat a log line or a planted address.
     """
     work = WORK[capability]
     if len(canaries) < work.min_canaries:
@@ -190,11 +201,12 @@ def why_unfair(capability: str, given: dict, canaries: dict) -> str | None:
         else:
             ids = [logs.parse(line).line_id for line in work_input.lines]
             addresses = logs.by_address(work_input.lines)
-    except (Refused, ValueError) as error:
-        return f"the input cannot be read ({error})"
+    except Refused as refusal:
+        return f"the input cannot be read ({refusal.detail})"
+    except ValueError:
+        return "the input has a line that is not a login line"
     if len(ids) != len(set(ids)):
         return "the input uses the same ID twice"
-    for ip, label in canaries.items():
-        if logs.label_for(addresses.get(ip, [])) != label:
-            return f"the answer key says {ip} is {label}, but the log does not show that"
+    if any(logs.label_for(addresses.get(ip, [])) != label for ip, label in canaries.items()):
+        return "the answer key says something that the log does not show"
     return None

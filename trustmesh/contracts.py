@@ -59,17 +59,22 @@ def offer(conn: sqlite3.Connection, requester: sqlite3.Row, body: dict) -> dict:
         state="offered",
         offered_at=clock.now(),
     )
-    contract = _load(conn, contract_id)
-    _log(conn, contract, "offered", "{requester} offered {worker} a {stake} contract for {work}.")
+    _log(
+        conn,
+        _load(conn, contract_id),
+        "offered",
+        f"{requester['display_name']} offered {worker['display_name']} a {wanted.stake} contract "
+        f"for {wanted.capability}.",
+    )
     return {"contract_id": contract_id}
 
 
 def accept(conn: sqlite3.Connection, worker: sqlite3.Row, body: dict) -> dict:
-    """Take a contract. Only now does the worker get to see the input."""
+    """Take a contract. Only now does the worker see the input, how it is judged and its time."""
     contract = _load(conn, read(OnContract, body).contract_id)
     _require_worker(contract, worker)
     contract = _move(conn, contract, "accepted", accepted_at=clock.now())
-    _log(conn, contract, "accepted", "{worker} accepted the contract.")
+    _log(conn, contract, "accepted", f"{worker['display_name']} accepted the contract.")
     checks_to_pass = [check.__name__ for check in checks.WORK[contract["capability"]].checks]
     return {
         "contract_id": contract["contract_id"],
@@ -127,7 +132,9 @@ def review(conn: sqlite3.Connection, reviewer: sqlite3.Row, body: dict) -> dict:
         )
     except sqlite3.IntegrityError as error:
         raise Refused("already_reviewed", "one contract gets one review") from error
-    _log(conn, contract, "review", f"{{requester}} gave {{worker}} {opinion.stars} of 5 stars.")
+    worker = _worker_name(conn, contract)
+    message = f"{reviewer['display_name']} gave {worker} {opinion.stars} of 5 stars."
+    _log(conn, contract, "review", message)
     return {"counts": contract["state"] == "passed"}
 
 
@@ -136,10 +143,29 @@ def review(conn: sqlite3.Connection, reviewer: sqlite3.Row, body: dict) -> dict:
 
 def cancel_open(conn: sqlite3.Connection, where: str, *values: str) -> None:
     """Cancel the open contracts of a stopped agent or job. Being stopped never costs trust."""
-    query = f"SELECT * FROM contracts WHERE state IN ('offered', 'accepted') AND ({where})"
-    for contract in conn.execute(query, values).fetchall():
-        contract = _move(conn, contract, "cancelled", settled_at=clock.now())
-        _log(conn, contract, "cancelled", "The open contract of {worker} was cancelled.")
+    for contract in _open_contracts(conn, where, *values):
+        worker = _worker_name(conn, contract)
+        _move(conn, contract, "cancelled", settled_at=clock.now())
+        _log(conn, contract, "cancelled", f"The open contract of {worker} was cancelled.")
+
+
+def close_late(conn: sqlite3.Connection) -> None:
+    """Close every contract that ran out of time, by the network's clock and nobody else's word.
+
+    The network does this with every message it gets, so an agent that says nothing any more
+    cannot dodge the failure.
+    """
+    for contract in _open_contracts(conn, "TRUE"):
+        started = contract["accepted_at"] or contract["offered_at"]
+        if clock.seconds_since(started) <= config.ATTEMPT_SECONDS:
+            continue
+        if contract["state"] == "accepted":
+            reason = f"no answer in {config.ATTEMPT_SECONDS:g} s"
+            _settle(conn, contract, [asdict(checks.CheckResult("on_time", False, reason))])
+        else:  # it never agreed to anything, so it loses nothing
+            worker = _worker_name(conn, contract)
+            _move(conn, contract, "cancelled", settled_at=clock.now())
+            _log(conn, contract, "cancelled", f"{worker} did not answer the offer in time.")
 
 
 def _settle(conn: sqlite3.Connection, contract: sqlite3.Row, results: list[dict]) -> sqlite3.Row:
@@ -161,27 +187,8 @@ def _settle(conn: sqlite3.Connection, contract: sqlite3.Row, results: list[dict]
         outcome = f"passed all {len(results)} checks"
         trust.record_pass(conn, contract, outcome)
     after = trust.score_of(conn, worker_id, capability)
-    _log(
-        conn,
-        contract,
-        "settled",
-        f"{{worker}} {outcome}. Trust {before:.3f} -> {after:.3f}.",
-        private={"checks": results},
-    )
-    return contract
-
-
-def _close_if_late(conn: sqlite3.Connection, contract: sqlite3.Row) -> sqlite3.Row:
-    """Close a contract that ran out of time, by the network's clock and nobody else's word."""
-    started = contract["accepted_at"] or contract["offered_at"]
-    if clock.seconds_since(started) <= config.ATTEMPT_SECONDS:
-        return contract
-    if contract["state"] == "accepted":
-        late = checks.CheckResult("on_time", False, f"no answer in {config.ATTEMPT_SECONDS:g} s")
-        return _settle(conn, contract, [asdict(late)])
-    if contract["state"] == "offered":  # it never agreed to anything, so it loses nothing
-        contract = _move(conn, contract, "cancelled", settled_at=clock.now())
-        _log(conn, contract, "cancelled", "{worker} did not answer the offer in time.")
+    message = f"{_worker_name(conn, contract)} {outcome}. Trust {before:.3f} -> {after:.3f}."
+    _log(conn, contract, "settled", message, private={"checks": results})
     return contract
 
 
@@ -194,7 +201,12 @@ def _load(conn: sqlite3.Connection, contract_id: str) -> sqlite3.Row:
     ).fetchone()
     if contract is None:
         raise Refused("not_found", "there is no such contract")
-    return _close_if_late(conn, contract)
+    return contract
+
+
+def _open_contracts(conn: sqlite3.Connection, where: str, *values: str) -> list[sqlite3.Row]:
+    query = f"SELECT * FROM contracts WHERE state IN ('offered', 'accepted') AND ({where})"
+    return conn.execute(query, values).fetchall()
 
 
 def _move(
@@ -219,6 +231,10 @@ def _agent(conn: sqlite3.Connection, agent_id: str) -> sqlite3.Row:
     if agent is None:
         raise Refused("not_found", "there is no such agent")
     return agent
+
+
+def _worker_name(conn: sqlite3.Connection, contract: sqlite3.Row) -> str:
+    return _agent(conn, contract["worker_id"])["display_name"]
 
 
 def _require_worker(contract: sqlite3.Row, agent: sqlite3.Row) -> None:
@@ -246,16 +262,10 @@ def _log(
     conn: sqlite3.Connection,
     contract: sqlite3.Row,
     kind: str,
-    sentence: str,
+    message: str,
     private: dict | None = None,
 ) -> None:
-    """Log an event about a contract, with the names of both agents filled in."""
-    message = sentence.format(
-        requester=_agent(conn, contract["requester_id"])["display_name"],
-        worker=_agent(conn, contract["worker_id"])["display_name"],
-        stake=contract["stake"],
-        work=contract["capability"],
-    )
+    """Log an event, and say which contract, job and worker it is about."""
     log_event(
         conn,
         kind,

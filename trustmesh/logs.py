@@ -8,12 +8,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from trustmesh import config
+from trustmesh.models import ADDRESS
 
 LABELS = ("success_after_failures", "password_spray", "brute_force")  # most serious first
 USERS = ("admin", "root", "asha", "ravi", "meera", "john", "backup", "oracle", "test", "deploy")
 DAY_START = datetime(2026, 12, 27, tzinfo=UTC)
 LINE = re.compile(
-    r"(L\d{4}) (\S{19}Z) sshd (FAILED|SUCCESS) user=([a-z]{1,16}) ip=(\d+\.\d+\.\d+\.\d+)"
+    r"(L\d{4}) (\S{19}Z) sshd (FAILED|SUCCESS) user=([a-z]{1,16}) ip=" + f"({ADDRESS})"
 )
 
 
@@ -81,7 +82,7 @@ def facts_of(lines: Sequence[LogLine]) -> Facts:
 def label_for(lines: Sequence[LogLine]) -> str | None:
     """Name the most serious attack that these lines of one address show, or None.
 
-    These rules are public, like a job description: every worker is told them, and the
+    These rules are public, like a job description. Our own detector works by them, and the
     network's checks use the same ones.
     """
     facts = facts_of(lines)
@@ -129,7 +130,8 @@ def generate(
 ) -> tuple[list[str], dict[str, str]]:
     """Make a log and its ground truth (address -> label).
 
-    The ground truth is for tests and the demo summary. No agent and no check ever sees it.
+    The ground truth of a real job is for tests and for the last lines of the demo. No worker
+    and no check ever sees it.
     """
     rng = random.Random(f"log-{seed}")
     addresses = _new_addresses(rng, attackers + people, taken=set())
@@ -205,7 +207,7 @@ def _ordinary_person(rng: random.Random, ip: str) -> list[Attempt]:
     user = rng.choice(USERS)
     moment = DAY_START + timedelta(seconds=rng.randint(0, 80_000))
     attempts = []
-    most = config.FAILURES_BEFORE_SUCCESS - 1
+    most = min(config.FAILURES_BEFORE_SUCCESS, config.BRUTE_FORCE_FAILURES) - 1
     mistakes = min(rng.randint(0, most), rng.randint(0, most))  # few people need many tries
     for _ in range(mistakes):
         attempts.append((moment, True, user, ip))
@@ -215,12 +217,16 @@ def _ordinary_person(rng: random.Random, ip: str) -> list[Attempt]:
 
 
 def _write(attempts: list[Attempt]) -> list[str]:
-    """Sort attempts by time and number them. The sort is stable, so ties keep their order."""
+    """Sort attempts by time and number them.
+
+    Attempts of the same second are sorted by address. If they stayed in the order in which they
+    were made, the planted ones would always come last.
+    """
     return [
         f"L{number:04d} {moment:%Y-%m-%dT%H:%M:%SZ} sshd {'FAILED' if failed else 'SUCCESS'}"
         f" user={user} ip={ip}"
         for number, (moment, failed, user, ip) in enumerate(
-            sorted(attempts, key=lambda attempt: attempt[0]), start=1
+            sorted(attempts, key=lambda attempt: (attempt[0], attempt[3])), start=1
         )
     ]
 

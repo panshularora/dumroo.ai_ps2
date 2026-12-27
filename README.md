@@ -90,9 +90,10 @@ a small real model (`qwen3.5:4b`) are recorded in `llm_cache/`, so both commands
 key. In the second one the model makes a mistake: it reports a break-in as an attack that failed.
 The network notices, and hires somebody else.
 
-For other logs, copy `.env.example` to `.env` and fill in the address, key and name of any model
-that speaks the OpenAI chat format. If the model cannot be reached, the job fails and says so. It
-never switches to the rules by itself.
+`python -m trustmesh serve --live` does the same on the dashboard. Without a key, start a job with
+log number 7 or 6 there. For other logs, copy `.env.example` to `.env` and fill in the address, key
+and name of any model that speaks the OpenAI chat format. If the model cannot be reached, the job
+fails and says so. It never switches to the rules by itself.
 
 ## Check that nobody changed the history
 
@@ -128,8 +129,8 @@ pytest -q
    to pass two trials to reach the bar of 0.35 for real work. A failure costs three times as much
    as the best success. Praise counts only as far as a trusted agent has checked the one who gives
    it.
-7. If the work fails, the next best agent is hired. If nobody is good enough, a newcomer is tested
-   on the spot. The bar is never lowered.
+7. If the work fails, or if the agent crashes or takes too long, the next best agent is hired. If
+   nobody is good enough, a newcomer is tested on the spot. The bar is never lowered.
 
 | To see... | open |
 |---|---|
@@ -143,6 +144,21 @@ pytest -q
 | stopping agents and jobs | `control.py` |
 | the agents, and the attacks | `agents/`, `attacks/` |
 | signed receipts | `receipts.py` |
+
+## Known limits
+
+- The report is checked for facts: every address, label and number in it has to be right. Whether
+  its sentences make sense is not checked.
+- Whoever has this code and the number of a log can work out which attackers were planted. So the
+  dashboard picks a random number, unless you type one. The demo uses number 7 every time, so that
+  everybody sees the same.
+- An honest new agent that fails its first real job drops to 0.231 and is not hired again. There is
+  no way yet to give it a second chance.
+- With `--live`, only the work for a real job comes from the model. In its trials, an agent uses
+  the rules, to save model calls. So trials show that it keeps to a contract, not that its model is
+  good.
+- Nothing limits how many messages somebody sends, or how long they are. The server only listens
+  on your own computer.
 
 [ONE_PAGER.md](ONE_PAGER.md) has the design, the results and what we left out.
 [AI_LOG.md](AI_LOG.md) says what AI did here and what it got wrong.

@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from nacl.signing import SigningKey
 
-from trustmesh import control, identity
+from trustmesh import control, identity, views
 from trustmesh.agents.base import Agent, Profile
 from trustmesh.agents.detector import Detector
 from trustmesh.models import Refused
@@ -54,6 +54,13 @@ def test_unknown_agent(office):
 def test_bad_signature_when_the_body_was_changed(office, detector):
     message = identity.make_envelope(detector.key, "contract.read", {"contract_id": "x"})
     message["body"] = {"contract_id": "another"}
+    assert refusal(office.network.receive, message) == "bad_signature"
+
+
+@pytest.mark.parametrize("signature", ["", "not hex", "00" * 64, "00"])
+def test_bad_signature_when_it_is_no_signature_at_all(office, detector, signature):
+    message = identity.make_envelope(detector.key, "contract.read", {"contract_id": "x"})
+    message["signature"] = signature
     assert refusal(office.network.receive, message) == "bad_signature"
 
 
@@ -120,6 +127,13 @@ def test_an_unknown_action_is_a_bad_request(detector):
     assert refusal(detector.send, "make.me.admin") == "bad_request"
 
 
+def test_a_strange_action_never_reaches_the_timeline(office, detector):
+    """An action is part of the sentence that people read about a refusal."""
+    before = office.messages("refused")
+    assert refusal(detector.send, "\x1b[2J All is fine") == "bad_request"
+    assert office.messages("refused") == before
+
+
 def test_every_refusal_is_logged_with_its_code(office, detector):
     refusal(detector.send, "discover", capability="log.detect", stake="trial")
     assert "not_permitted" in office.messages("refused")[-1]
@@ -163,6 +177,13 @@ def test_the_id_comes_from_the_key(detector):
     assert len(detector.agent_id) == 16
 
 
+@pytest.mark.parametrize("name", ["Detector ", " Detector", "Detector.", "Trial  Desk", "D"])
+def test_a_name_with_odd_spaces_or_dots_is_refused(office, name):
+    """It would look like a copy, and still not be flagged as one."""
+    copy = Agent(Profile(name, "echo", "", ["log.detect"], []), SigningKey.generate(), office)
+    assert refusal(copy.register) == "bad_request"
+
+
 def test_registering_needs_the_private_key(office, detector):
     """Nobody can register a public key that they only copied."""
     stolen = {"public_key": identity.public_key_of(SigningKey.generate())}
@@ -170,6 +191,23 @@ def test_registering_needs_the_private_key(office, detector):
     form |= {"capabilities": ["log.detect"], "permissions": []}
     message = identity.seal(detector.key, form)
     assert refusal(office.network.register, message) == "bad_signature"
+
+
+def test_an_old_request_to_join_is_stale(office):
+    key = SigningKey.generate()
+    form = {"public_key": identity.public_key_of(key), "display_name": "Late", "owner": "late"}
+    form |= {"description": "", "capabilities": ["log.detect"], "permissions": []}
+    form |= {"nonce": "", "ts": at(-300)}
+    message = {**form, "signature": identity.sign(key, form)}
+    assert refusal(office.network.register, message) == "stale"
+
+
+def test_a_copied_name_is_flagged_in_the_log_and_in_the_list(office, detector):
+    office.join(Agent, Profile("dETECTOR", "echo", "", ["log.detect"], []))
+    assert office.messages("joined")[-1].endswith("already uses this name, so it is flagged.")
+    with office.network.db.transaction() as conn:
+        flags = {agent["display_name"]: agent["name_clash"] for agent in views.agents(conn)}
+    assert flags == {"Trial Desk": False, "Lead": False, "Detector": True, "dETECTOR": True}
 
 
 def test_nobody_can_ask_to_be_a_seed(office):

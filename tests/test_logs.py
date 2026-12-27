@@ -66,12 +66,21 @@ def test_canaries_cannot_be_told_apart_by_place_or_number():
         assert set(mixed.canaries.values()) == set(logs.LABELS)  # one of every kind
 
 
+def test_the_order_within_one_second_says_nothing_about_who_was_planted():
+    """Found in review: planted lines came last, which gave some of them away."""
+    for seed in SEEDS:
+        mixed = logs.plant_canaries(logs.generate(seed)[0], seed)
+        order = [(line.ts, line.ip) for line in map(logs.parse, mixed.lines)]
+        assert order == sorted(order)
+
+
 def test_line_ids_lead_back_to_the_same_line_in_the_real_log():
-    lines, _ = logs.generate(7)
-    mixed = logs.plant_canaries(lines, 7)
-    for new_id, old_id in mixed.original_id.items():
-        new, old = mixed.lines[int(new_id[1:]) - 1], lines[int(old_id[1:]) - 1]
-        assert new.split(" ", 1)[1] == old.split(" ", 1)[1]
+    for seed in SEEDS:
+        lines, _ = logs.generate(seed)
+        mixed = logs.plant_canaries(lines, seed)
+        for new_id, old_id in mixed.original_id.items():
+            new, old = mixed.lines[int(new_id[1:]) - 1], lines[int(old_id[1:]) - 1]
+            assert new.split(" ", 1)[1] == old.split(" ", 1)[1]
 
 
 def test_an_honest_detector_passes_on_every_log(office):

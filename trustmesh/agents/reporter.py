@@ -9,10 +9,10 @@ PROMPT = """You write the incident report for a security team. These are the che
 
 {findings}
 
-Write one short sentence for each finding, in the same order, and one sentence that sums them \
-up. Use plain words, and digits for every number: write "failed 8 times", not "failed eight \
-times". Do not write any number or address that is not in the findings, and do not guess about \
-anything else.
+Write one short sentence for each finding, in the same order, that names its address, and one \
+sentence that sums them up. Use plain words, but copy every number from the finding as it \
+stands there, in digits and never in words. Do not write any number or address that is not in \
+the findings, and do not guess about anything else.
 
 Answer with JSON only: {{"summary": "...", "sentences": ["...", "..."]}}"""
 

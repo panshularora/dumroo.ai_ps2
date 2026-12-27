@@ -28,7 +28,7 @@ def add_agent(conn, name, *, owner=None, seed=False):
     )
 
 
-def settle(conn, requester, worker, *, passed=True, times=1, stars=None):
+def settle(conn, requester, worker, *, passed=True, times=1, stars=None, work=WORK):
     """Settle contracts between two agents, the way contracts.py does it."""
     for _ in range(times):
         contract_id = f"c{next_number()}"
@@ -38,7 +38,7 @@ def settle(conn, requester, worker, *, passed=True, times=1, stars=None):
             contract_id=contract_id,
             requester_id=requester,
             worker_id=worker,
-            capability=WORK,
+            capability=work,
             stake="trial",
             input="{}",
             input_hash="",
@@ -155,6 +155,30 @@ def test_quarantine_voids_everything_an_agent_vouched_for(conn):
     assert score(conn) == 0.461
     conn.execute("UPDATE agents SET status = 'quarantined' WHERE agent_id LIKE 'sleeper%'")
     assert score(conn) == 0.0
+
+
+def test_quarantine_also_voids_the_failures_that_an_agent_reported(conn):
+    add_agent(conn, "friend")
+    settle(conn, "desk", "friend", times=2)
+    settle(conn, "desk", "worker", times=2)
+    settle(conn, "friend", "worker", passed=False)
+    assert score(conn) == 1.5 / (1.5 + 3 * 0.5 * 0.4286 + 2)
+    conn.execute("UPDATE agents SET status = 'quarantined' WHERE agent_id = 'friend'")
+    assert score(conn) == 0.429
+
+
+def test_an_agent_that_fails_its_own_work_counts_less_when_it_praises(conn):
+    settle(conn, "desk", "worker", times=2)
+    friend = conn.execute("SELECT * FROM agents WHERE agent_id = 'worker'").fetchone()
+    assert trust.standing_of(conn, friend, WORK) == pytest.approx(0.5 * 0.429, abs=0.001)
+    settle(conn, "lead", "worker", passed=False)
+    assert trust.standing_of(conn, friend, WORK) == pytest.approx(0.5 * 0.231, abs=0.001)
+
+
+def test_repeats_only_fade_within_one_kind_of_work(conn):
+    settle(conn, "desk", "worker", times=3, work="report.write")
+    settle(conn, "desk", "worker")
+    assert score(conn) == 0.333
 
 
 def test_failures_do_not_shrink_with_repeats(conn):

@@ -1,7 +1,8 @@
 """Trust: evidence in, score out.
 
-A score is never stored. It is calculated from the evidence rows every time, so a person can
-always ask why. Only record_pass, record_failure and record_strike can add evidence.
+A score is never stored. It is calculated from the evidence every time, so a person can always
+ask why. Only record_pass, record_failure and record_strike add evidence. A review can shade a
+pass, and a quarantine makes everything void that the agent has vouched for.
 """
 
 import sqlite3
@@ -71,7 +72,7 @@ def standing_of(conn: sqlite3.Connection, agent: sqlite3.Row, capability: str) -
     return config.OTHER_STANDING * score(good_from_seeds, sum(row["bad"] for row in rows))
 
 
-# --- Writing: the only three ways that trust can move ---------------------------------------
+# --- Writing: the only three ways to add evidence -------------------------------------------
 
 
 def record_pass(conn: sqlite3.Connection, contract: sqlite3.Row, why: str) -> None:

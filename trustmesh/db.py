@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     goal        TEXT NOT NULL,
     status      TEXT NOT NULL,              -- running, done, failed or stopped
     reason      TEXT NOT NULL DEFAULT '',
-    source      TEXT NOT NULL,              -- JSON list of log lines, hidden while running
+    source      TEXT NOT NULL,              -- JSON list of log lines, only for the owner
     result      TEXT,                       -- JSON: the findings and the report
     created_at  TEXT NOT NULL,
     finished_at TEXT

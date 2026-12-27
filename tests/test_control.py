@@ -3,7 +3,7 @@
 import pytest
 
 from tests.conftest import DirectOffice
-from trustmesh import control, jobs, views
+from trustmesh import control, jobs, trust, views
 from trustmesh.models import Refused
 
 
@@ -62,12 +62,55 @@ def test_stop_all_survives_a_restart(full_office, tmp_path):
         assert job_after(restarted)["status"] == "done"
 
 
+@pytest.fixture
+def open_trial(full_office):
+    """A trial that Detector-B was offered. It does not belong to any job."""
+    offered = []
+    full_office.deliver = lambda _worker_id, contract_id: offered.append(contract_id)
+    full_office.trial_desk.test(full_office.by_name["Detector-B"].agent_id, "log.detect")
+    return offered[0]
+
+
+def state_of(office, contract_id):
+    query = "SELECT state FROM contracts WHERE contract_id = ?"
+    return office.rows(query, contract_id)[0]["state"]
+
+
+def test_stop_all_also_closes_contracts_outside_a_job(full_office, open_trial):
+    do(full_office, control.stop_all)
+    assert state_of(full_office, open_trial) == "cancelled"
+
+
+@pytest.mark.parametrize("name", ["Detector-B", "Trial Desk"])
+def test_pausing_either_side_closes_the_contract(full_office, open_trial, name):
+    do(full_office, control.change_agent, full_office.by_name[name].agent_id, "pause")
+    assert state_of(full_office, open_trial) == "cancelled"
+
+
+def test_a_worker_that_is_paused_before_it_starts_does_no_work(full_office, open_trial):
+    """In live mode this saves a model call."""
+    worker, started = full_office.by_name["Detector-B"], []
+    worker.work = lambda given, is_trial: started.append("work")
+    send = worker.send
+
+    def pause_after_accepting(action, **body):
+        answer = send(action, **body)
+        if action == "contract.accept":
+            do(full_office, control.change_agent, worker.agent_id, "pause")
+        return answer
+
+    worker.send = pause_after_accepting
+    with pytest.raises(Refused, match="agent_stopped"):
+        worker.take(open_trial)
+    assert started == []
+
+
 def test_lifting_stop_all_does_not_free_a_quarantined_agent(full_office):
     detector = full_office.by_name["Detector"]
     do(full_office, control.change_agent, detector.agent_id, "quarantine")
     do(full_office, control.stop_all)
     do(full_office, control.resume_all)
-    with pytest.raises(Refused, match="this agent is quarantined"):
+    with pytest.raises(Refused, match="Detector is quarantined"):
         detector.send("contract.read", contract_id="x")
 
 
@@ -84,12 +127,42 @@ def test_stopping_one_job_leaves_the_agents_active(full_office):
     assert full_office.rows("SELECT 1 FROM agents WHERE status != 'active'") == []
 
 
+def test_the_end_of_a_stopped_job_does_not_close_the_next_one(full_office):
+    """A person stops a job and starts a new one, while an agent still works for the old one."""
+    next_job = []
+
+    def stop_and_start(conn):
+        control.stop_job(conn, views.latest_job(conn)["job_id"])
+        next_job.append(jobs.create(conn, full_office.lead.agent_id, "the next one", []))
+
+    press_during_work(full_office, full_office.by_name["Detector"], stop_and_start)
+    full_office.run_job(7)
+    assert do(full_office, views.job, next_job[0])["status"] == "running"
+
+
+def test_pausing_a_quarantined_agent_does_not_bring_back_its_praise(full_office):
+    detector, trial_desk = full_office.by_name["Detector"], full_office.trial_desk
+    do(full_office, control.change_agent, trial_desk.agent_id, "quarantine")
+    assert do(full_office, trust.score_of, detector.agent_id, "log.detect") == 0
+    with pytest.raises(Refused, match="already stopped"):
+        do(full_office, control.change_agent, trial_desk.agent_id, "pause")
+    assert do(full_office, trust.score_of, detector.agent_id, "log.detect") == 0
+
+
 def test_pausing_the_lead_stops_its_job(full_office):
     lead = full_office.lead
     detector = full_office.by_name["Detector"]
     press_during_work(full_office, detector, control.change_agent, lead.agent_id, "pause")
     job = job_after(full_office)
     assert (job["status"], job["reason"]) == ("stopped", "its Lead was stopped")
+
+
+def test_the_reason_of_a_failed_job_says_who_was_stopped(full_office):
+    """Without the Trial Desk nobody can test the newcomers, and a person has to see why."""
+    for name in ("Detector", "Trial Desk"):
+        do(full_office, control.change_agent, full_office.by_name[name].agent_id, "pause")
+    job = job_after(full_office)
+    assert (job["status"], job["reason"]) == ("failed", "agent_stopped: Trial Desk is paused")
 
 
 def test_a_job_that_was_cut_off_by_a_crash_is_closed_at_the_next_start(full_office, tmp_path):

@@ -3,7 +3,8 @@
 import pytest
 
 from trustmesh import __main__ as command_line
-from trustmesh import identity, receipts
+from trustmesh import config, identity, receipts
+from trustmesh.agents.trial_desk import give_small_job
 
 
 @pytest.fixture
@@ -30,6 +31,17 @@ def test_an_honest_history_has_no_problem(full_office, check):
     reviews = full_office.rows("SELECT * FROM reviews")
     assert len(evidence) == 6 and len(reviews) == 2  # four trials and two contracts
     assert len(full_office.rows("SELECT * FROM receipts")) == 8
+
+
+def test_a_failure_because_of_silence_gets_a_receipt_too(full_office, check, monkeypatch):
+    """The network writes it down by itself, while it handles the message of somebody else."""
+    silent = full_office.by_name["Detector-B"]
+    silent.take = lambda contract_id: silent.send("contract.accept", contract_id=contract_id)
+    give_small_job(full_office.trial_desk, silent.agent_id, "log.detect")
+    monkeypatch.setattr(config, "ATTEMPT_SECONDS", -1)
+    full_office.lead.send("discover", capability="report.write", stake="normal")
+    assert full_office.rows("SELECT kind FROM evidence")[-1] == {"kind": "fail"}
+    assert check() is None
 
 
 @pytest.mark.parametrize(

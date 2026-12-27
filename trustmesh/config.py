@@ -1,4 +1,7 @@
-"""Every number and setting in one place. Change it here and the whole network follows."""
+"""Every number and setting in one place.
+
+Some of them belong together, so run the tests after a change: they say what it does.
+"""
 
 import os
 from pathlib import Path
@@ -18,7 +21,7 @@ LLM_MODEL = os.getenv("LLM_MODEL") or "qwen3.5:4b"  # the model that llm_cache/ 
 LLM_REASONING = os.getenv("LLM_REASONING") or ""  # for models that think first: none, low, high
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN") or ""  # empty: the server makes one and prints it
 CACHE_FOLDER = ROOT / "llm_cache"
-MAX_MODEL_CALLS = 6  # for one job: three when all goes well, the rest for second attempts
+MAX_MODEL_CALLS = 3  # for one job: the plan, the labels and the report
 
 # --- Messages -------------------------------------------------------------------------------
 MAX_MESSAGE_AGE_SECONDS = 60
@@ -35,10 +38,10 @@ REVIEW_SHARE = 0.2
 DEFAULT_STARS = 5  # used when nobody left a review
 
 # --- Hiring ---------------------------------------------------------------------------------
-MIN_TRUST = {"trial": 0.0, "normal": 0.35}
-TRIALS_PER_NEWCOMER = 2
-MAX_ATTEMPTS = 3
-ATTEMPT_SECONDS = float(os.getenv("ATTEMPT_SECONDS") or 20)
+MIN_TRUST = {"trial": 0.0, "normal": 0.35}  # the bar
+TRIALS_PER_NEWCOMER = 2  # two give 0.429. One would give 0.333, which is below the bar
+MAX_ATTEMPTS = 3  # different workers for one step of a job
+ATTEMPT_SECONDS = float(os.getenv("ATTEMPT_SECONDS") or 20)  # from accepting to handing in
 DASHBOARD_PACE = 0.5  # seconds before each message, slow enough for a person to press STOP
 
 # --- The login log --------------------------------------------------------------------------

@@ -45,6 +45,14 @@ def test_visitors_see_agents_trust_and_events_but_no_log_data(finished, visitor)
     assert visitor.get(f"/jobs/{finished.job_id}").status_code == 401
 
 
+def test_anybody_can_ask_why_an_agent_has_its_score(visitor):
+    detector = next(a for a in visitor.get("/agents").json() if a["display_name"] == "Detector")
+    why = visitor.get(f"/agents/{detector['agent_id']}/trust").json()["log.detect"]
+    assert (why["good"], why["bad"]) == (2.5, 0)  # two trials, 1 + 0.5, and one real job
+    assert why["score"] == detector["trust"]["log.detect"] == 2.5 / 4.5
+    assert [row["requester_name"] for row in why["evidence"]] == ["Trial Desk"] * 2 + ["Lead"]
+
+
 def test_the_owner_sees_the_report_the_log_and_the_canaries(finished, owner):
     job = owner.get(f"/jobs/{finished.job_id}").json()
     assert job["report"]["sections"] and job["lines"]
@@ -97,6 +105,12 @@ def test_new_events_can_be_asked_for_alone(visitor):
     events = visitor.get("/events").json()
     newer = visitor.get("/events", params={"after": events[-3]["event_id"]}).json()
     assert newer == events[-2:]
+    assert visitor.get("/events", params={"after": 10**20}).status_code == 422
+
+
+def test_a_job_without_a_number_gets_a_log_that_nobody_can_guess():
+    assert len({api.JobRequest().seed for _ in range(20)}) == 20
+    assert api.JobRequest(seed=7).seed == 7
 
 
 def test_the_page_never_puts_text_from_agents_in_as_html(visitor):

@@ -7,7 +7,6 @@ never sees, carries their messages over HTTP and gives each hired agent its turn
 import secrets
 import threading
 import time
-from contextlib import suppress
 from pathlib import Path
 
 import httpx
@@ -58,7 +57,7 @@ class Office:
 
     def __enter__(self) -> "Office":
         """Open the office: clean up after a crash, start the server, bring in the two seeds."""
-        self._close_unfinished("the server was restarted")
+        self._close_everything("the server was restarted")
         self._start_server()
         self.trial_desk = self.join(TrialDesk, TRIAL_DESK)
         self.lead = self.join(Lead, LEAD)
@@ -66,7 +65,7 @@ class Office:
 
     def __exit__(self, *_error: object) -> None:
         """Close the office. A job that is still running ends here, and the log says why."""
-        self._close_unfinished("the server was stopped")
+        self._close_everything("the server was stopped")
         if self.job_thread:
             self.job_thread.join(timeout=5)  # its next message is refused, and that ends it
         self._stop_server()
@@ -76,6 +75,8 @@ class Office:
     def join(self, kind: type[Agent], profile: Profile, with_trials: bool = False) -> Agent:
         """Give an agent a desk here and let it join the network."""
         agent = kind(profile, self._key(profile.display_name), self)
+        if agent.agent_id in self.agents:  # the key file has the name of the agent
+            raise ValueError(f"{profile.display_name} already has a desk in this office")
         self.agents[agent.agent_id] = agent
         try:
             agent.register()
@@ -101,13 +102,28 @@ class Office:
         self.join(Detector, ARCHIVIST)
 
     def deliver(self, worker_id: str, contract_id: str) -> None:
-        """Give a hired agent its turn.
+        """Give a hired agent its turn, and wait until it is done or its time is up.
 
-        If the network refuses it, there is nothing to do here: the reason is in the log, and
-        the requester will see what became of the contract.
+        It works in a thread of its own, so an agent that crashes or hangs does not take the job
+        down with it: the network closes the contract, and the requester hires somebody else.
         """
-        with suppress(Refused):
-            self.agents[worker_id].take(contract_id)
+        if worker_id not in self.agents:
+            return  # it joined from another computer, so it has no desk here
+        no_model: list[llm.ModelError] = []
+
+        def turn() -> None:
+            try:
+                self.agents[worker_id].take(contract_id)
+            except Refused:
+                pass  # a person stopped it, for example. The reason is in the log
+            except llm.ModelError as error:
+                no_model.append(error)
+
+        thread = threading.Thread(target=turn, daemon=True)
+        thread.start()
+        thread.join(config.ATTEMPT_SECONDS * 1.25)  # by then the network has closed the contract
+        if no_model:
+            raise no_model[0]  # live mode never goes on without its model
 
     def hold_trials(self, capability: str) -> bool:
         """Ask the Trial Desk to test a newcomer. Say whether anybody passed."""
@@ -160,11 +176,12 @@ class Office:
         except (Refused, llm.ModelError) as error:  # a person stopped it, or there is no model
             problem = str(error)
         finally:
-            self._close_unfinished(problem)
+            with self.network.db.transaction() as conn:
+                control.fail_job(conn, job_id, problem)  # nothing to do if it has ended
 
-    def _close_unfinished(self, reason: str) -> None:
+    def _close_everything(self, reason: str) -> None:
         with self.network.db.transaction() as conn:
-            control.close_unfinished(conn, reason)
+            control.close_everything(conn, reason)
 
     # --- The server and the keys ------------------------------------------------------------
 

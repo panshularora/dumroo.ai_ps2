@@ -4,9 +4,9 @@ import secrets
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from trustmesh import config, control, views
 from trustmesh.models import Refused
@@ -19,9 +19,13 @@ PAGE = Path(__file__).parent / "static" / "index.html"
 
 
 class JobRequest(BaseModel):
-    """What a person sends to start a job."""
+    """What a person sends to start a job.
 
-    seed: int = 7
+    Without a number the log is a new one each time. An agent that knew the number, and had our
+    generator, could make the same log again and see which attackers were planted.
+    """
+
+    seed: int = Field(default_factory=lambda: secrets.randbelow(10**18))
 
 
 def create_app(network: Network, office: "Office") -> FastAPI:
@@ -78,7 +82,10 @@ def create_app(network: Network, office: "Office") -> FastAPI:
             return views.why_this_score(conn, agent_id)
 
     @app.get("/events")
-    def list_events(for_owner: Annotated[bool, Depends(is_owner)], after: int = 0) -> list[dict]:
+    def list_events(
+        for_owner: Annotated[bool, Depends(is_owner)],
+        after: Annotated[int, Query(ge=0, lt=2**63)] = 0,  # as far as SQLite can count
+    ) -> list[dict]:
         with network.db.transaction() as conn:
             return views.events(conn, after, for_owner)
 

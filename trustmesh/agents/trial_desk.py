@@ -50,10 +50,12 @@ def _make_small_job(capability: str) -> tuple[dict, list[dict]]:
         lines, _ = logs.generate(seed, attackers=0, people=config.PEOPLE_IN_TRIAL)
         mixed = logs.plant_canaries(lines, seed)
         return {"lines": mixed.lines}, mixed.answer_key()
-    lines, truth = logs.generate(seed, people=0)
-    addresses = logs.by_address(lines)
-    findings = [
-        logs.finding(number, ip, label, addresses[ip], logs.evidence_for(addresses[ip], label))
-        for number, (ip, label) in enumerate(truth.items(), start=1)
-    ]
-    return {"findings": findings}, []
+    if capability == "report.write":
+        lines, truth = logs.generate(seed, people=0)
+        addresses = logs.by_address(lines)
+        findings = [
+            logs.finding(number, ip, label, addresses[ip], logs.evidence_for(addresses[ip], label))
+            for number, (ip, label) in enumerate(truth.items(), start=1)
+        ]
+        return {"findings": findings}, []
+    raise ValueError(f"the Trial Desk has no small job for {capability}")

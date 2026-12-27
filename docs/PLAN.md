@@ -3,7 +3,7 @@
 The first plan was a build spec written with AI help. Before any network code was written, it was
 reviewed twice: once by recalculating its numbers, and once by an independent reviewer (also an AI)
 that was not told what the first review had found. This file says what changed and why, and lists
-the milestones.
+the milestones. Later reviews of the code found more. That is in [AI_LOG.md](../AI_LOG.md).
 
 ## 1. What stays
 
@@ -30,13 +30,13 @@ settled. Every number in the spec's score table was recalculated and is right.
 |---|---|---|
 | 7 | The worker is "not told" about canaries, but sees a check called `canary_recall`. The open job page shows the original log, and comparing it with the worker's copy reveals every canary. | The check is called `recall`. Log lines, reports and check details need the admin token. All attempts of one job get the same mixed log, so two workers have nothing to compare. |
 | 8 | A detector could report a break-in as something less serious and still pass. | The label must be right for **all** lines of the address, not only the cited ones. |
-| 9 | "F1, F2 and F3 are harmless, no action needed" would pass the report checks. | Every section of a report carries the address and the label, and both must match the finding. |
+| 9 | "F1, F2 and F3 are harmless, no action needed" would pass the report checks. | Every section carries the label of its finding, and its text has to name the address. Whether a sentence makes sense is still not checked. |
 
 ### Running it
 
 | # | Problem in the first plan | What we build |
 |---|---|---|
-| 10 | Nothing said what happens on a timeout, a stop in the middle of work, or a crash. | Accepted and late means failed, on the network's clock. Stopped by a person means cancelled, and costs no trust. Jobs cut off by a crash are closed at the next start. |
+| 10 | Nothing said what happens on a timeout, a stop in the middle of work, or a crash. | Accepted and late means failed, on the network's clock, also if the agent crashed or hangs. Stopped by a person means cancelled, and costs no trust. Jobs cut off by a crash of the server are closed at the next start. |
 | 11 | "Detector-B becomes available after the failure" would need a person or a script to step in. | If nobody qualifies, the Trial Desk tests a newcomer on the spot. The bar is never lowered. |
 | 12 | In `rules` mode a job takes a fraction of a second. Nobody could press STOP in the middle. | The dashboard runs jobs at a visible pace. |
 | 13 | With 3 sleepers, Mallory (0.390) is still ranked below Detector (0.429), so she would not be hired. | The attack uses 4 sleepers for the hiring step, and the table shows whether she would be hired. |
@@ -55,8 +55,10 @@ settled. Every number in the spec's score table was recalculated and is right.
 
 1. Private keys stay with the agents. The network only sees public keys.
 2. Three functions can write trust evidence: a pass, a failure, an identity strike. Nothing else can.
-3. Everything a worker **says** is checked by code. What it **leaves out** is caught by canaries.
-4. Every refusal has a reason code, and every refused message is logged.
+3. Every address, label, line and number that a worker hands in is checked by code. What it
+   leaves out can only be caught by canaries, and not always.
+4. Every refusal has a reason code and is logged. The exceptions are a failed registration and a
+   message of the wrong shape: they name no agent that the network knows.
 5. Names and log text from outside never reach the model, and never reach the page as HTML.
 
 ## 4. Milestones
@@ -81,3 +83,5 @@ Each one ends with its tests passing. An independent agent reviews the code afte
 - A fresh identity costs two trials. A stolen private key passes every check.
 - Owners are self-declared. Whoever controls a seed controls trust.
 - The words in a report are only checked for facts, not for good sense.
+- Our own rules could label the whole log, so here a check could find every omission. We do not
+  build it: with real work, nobody has the full answer, and then only planted ones are left.

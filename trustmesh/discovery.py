@@ -72,10 +72,19 @@ def _why_not_for(
         return "has the same owner as the one who is asking"
     if agent["agent_id"] in wanted.exclude:
         return "already tried this job"
-    is_known = trust.evidence_for(conn, agent["agent_id"], wanted.capability)
-    if wanted.stake == "trial" and is_known:
+    if wanted.stake == "trial" and _was_judged(conn, agent, wanted.capability):
         return "is not a newcomer"
     return None
+
+
+def _was_judged(conn: sqlite3.Connection, agent: sqlite3.Row, capability: str) -> bool:
+    """Say whether a seed has ever checked this kind of work of an agent.
+
+    Work for anybody else does not count. Otherwise a stranger could give a newcomer one tiny
+    contract, and the newcomer would never get its trials.
+    """
+    evidence = trust.evidence_for(conn, agent["agent_id"], capability)
+    return any(row["from_seed"] and not row["void"] for row in evidence)
 
 
 def _sentence(requester: sqlite3.Row, wanted: Discover, result: dict) -> str:

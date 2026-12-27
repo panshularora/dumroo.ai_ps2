@@ -107,8 +107,8 @@
     <div class="row">
       <h2>What happened, and why</h2>
       <form class="row push" id="start-job">
-        <label class="soft">Log number <input id="seed" type="number" value="7" min="0"
-          style="width: 80px"></label>
+        <label class="soft">Log number <input id="seed" type="number" placeholder="random" min="0"
+          style="width: 90px"></label>
         <button class="control">Start a job</button>
       </form>
       <button id="stop-job" class="control">Stop this job</button>
@@ -203,7 +203,8 @@ function showAgent(agent, bar) {
   if (agent.status !== "active") chips.push(make("span", "chip bad", `\u25a0 ${agent.status}`));
   card.querySelector(".chips").replaceChildren(...chips);
 
-  const actions = agent.status === "active" ? ["pause", "quarantine"] : ["resume"];
+  const actions = {active: ["pause", "quarantine"], paused: ["resume", "quarantine"],
+                   quarantined: ["resume"]}[agent.status];
   card.querySelector(".buttons").replaceChildren(...actions.map((action) =>
     button(action, "small control", () => press(`/admin/agents/${agent.agent_id}/${action}`))));
 }
@@ -356,7 +357,8 @@ $("unlock").addEventListener("submit", async (event) => {
 });
 $("start-job").addEventListener("submit", (event) => {
   event.preventDefault();
-  press("/jobs", {seed: Number($("seed").value)});
+  const number = $("seed").value;
+  press("/jobs", number ? {seed: Number(number)} : {});
 });
 $("stop-job").addEventListener("click", () => press(`/admin/jobs/${runningJob}/stop`));
 $("stop-all").addEventListener("click", () =>
