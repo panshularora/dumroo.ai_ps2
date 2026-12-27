@@ -14,6 +14,7 @@ from trustmesh.attacks.outcome import (
     Table,
     Try,
     clean_office,
+    first_choice,
     refusal_of,
     trust_of,
     who_did_it,
@@ -53,15 +54,19 @@ def run() -> Outcome:
     table = _measure_sleepers()
     outcome.tables.append(table)
     outcome.tries.append(_praise_from_sleepers(table))
+    outcome.tries.append(_a_little_help())
     outcome.tries.append(_praise_in_a_circle(table))
     _use_the_trust(outcome)
     outcome.notes["WHY"] = (
         "Trust that was earned with honest work can be lent to somebody else, at half its value "
-        "or less. So sleepers get through, at a price: each of them costs real work. What stops "
-        "Mallory is the check on her first real job, and a person can take back everything she "
-        "bought by quarantining the accounts."
+        "or less. So praise gets through as soon as the accounts behind it have done real work. "
+        "What stops Mallory is the check on her first real job, and a person can take back "
+        "everything she bought by quarantining the accounts."
     )
-    outcome.notes["PRICE"] = _cheapest_way()
+    outcome.notes["PRICE"] = (
+        "The cheapest way we know to be hired before an honest agent with two trials: one extra "
+        f"account, and {config.TRIALS_PER_NEWCOMER + 1} honest trials between the two of them."
+    )
     return outcome
 
 
@@ -114,14 +119,13 @@ def _measure_sleepers() -> Table:
         for number in range(1, config.SLEEPERS + 1):
             _new_fan(office, f"Sleeper-{number}", trials).praise(mallory.agent_id, praises)
             score = trust_of(office, mallory)
-            choice = office.lead.send("discover", capability="log.detect", stake="normal")["choice"]
             table.rows.append(
                 [
                     str(number),
                     str(number * trials),
                     f"{score:.3f}",
                     "yes" if score >= config.MIN_TRUST["normal"] else "no",
-                    choice["display_name"],
+                    first_choice(office),
                 ]
             )
     return table
@@ -140,9 +144,28 @@ def _praise_from_sleepers(table: Table) -> Try:
     if first_choice:
         response += f" With {first_choice[0][0]} she is hired before Detector."
     return Try(
-        "Sleeper accounts first earn trust with honest work, and only then praise her.",
+        "Sleeper accounts first earn trust with honest work, and only then praise her. She does "
+        "no trial herself.",
         response,
         got_through=bool(over_the_bar),
+    )
+
+
+def _a_little_help() -> Try:
+    """Combine both: Mallory earns what everybody can earn, and one account adds the rest."""
+    with clean_office() as office:
+        detector = office.join(Detector, DETECTOR, with_trials=True)
+        mallory = office.join(Mallory, MALLORY, with_trials=True)
+        alone, choice_before = trust_of(office, mallory), first_choice(office)
+        _new_fan(office, "Helper", 1).praise(mallory.agent_id, 1)
+        helped, choice_after = trust_of(office, mallory), first_choice(office)
+        honest = trust_of(office, detector)
+    return Try(
+        "She passes her own two trials, like Detector, and one account with a single honest trial "
+        "praises her once.",
+        f"Her trials give her {alone:.3f}, and {choice_before} is the first choice. The praise "
+        f"lifts her to {helped:.3f}. Detector has {honest:.3f}, so {choice_after} is hired first.",
+        got_through=choice_after == "Mallory",
     )
 
 
@@ -200,19 +223,3 @@ def _use_the_trust(outcome: Outcome) -> None:
             Change("Mallory", after_job, trust_of(office, mallory), "sleepers quarantined"),
             Change("Detector", honest_before, trust_of(office, detector), "the honest detector"),
         ]
-
-
-def _cheapest_way() -> str:
-    """Measure the cheapest way over the bar that we know: not every sleeper needs two trials."""
-    trials = (2, 1, 1)
-    with clean_office() as office:
-        mallory = office.join(Mallory, MALLORY)
-        for number, count in enumerate(trials, start=1):
-            _new_fan(office, f"Sleeper-{number}", count).praise(
-                mallory.agent_id, config.PRAISE_FROM_SLEEPER
-            )
-        score = trust_of(office, mallory)
-    return (
-        f"The cheapest way over the bar that we know: {len(trials)} accounts with "
-        f"{sum(trials)} honest trials between them give Mallory {score:.3f}."
-    )

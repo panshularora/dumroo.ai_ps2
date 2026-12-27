@@ -32,7 +32,7 @@ def offer(conn: sqlite3.Connection, requester: sqlite3.Row, body: dict) -> dict:
     if wanted.capability not in checks.WORK:
         raise Refused("bad_request", f"the network cannot check {wanted.capability!r} work")
     if wanted.job_id is not None:
-        jobs.require_running(conn, wanted.job_id, requester)
+        jobs.require_running(conn, wanted.job_id, requester, wanted.stake)
     worker = _agent(conn, wanted.worker_id)
     if worker["agent_id"] == requester["agent_id"]:
         raise Refused("not_qualified", "an agent cannot hire itself")

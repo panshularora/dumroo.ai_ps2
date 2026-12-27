@@ -9,30 +9,38 @@ from trustmesh.agents.base import Agent
 class TrialDesk(Agent):
     """A seed agent. The trust of every other agent starts here."""
 
-    def hold_trials(self, capability: str) -> bool:
-        """Test newcomers, one at a time, until one of them passes. Say whether anybody did."""
+    def hold_trials(self, job_id: str, capability: str) -> bool:
+        """Test newcomers for a job, until one of them passes. Say whether anybody did."""
         tried: list[str] = []
-        question = {"capability": capability, "stake": "trial", "exclude": tried}
+        question = {
+            "job_id": job_id,
+            "capability": capability,
+            "stake": "trial",
+            "exclude": tried,
+        }
         while newcomer := self.send("discover", **question)["choice"]:
-            if self.test(newcomer["agent_id"], capability):
+            if self.test(newcomer["agent_id"], capability, job_id):
                 return True
             tried.append(newcomer["agent_id"])
         return False
 
-    def test(self, worker_id: str, capability: str) -> bool:
+    def test(self, worker_id: str, capability: str, job_id: str | None = None) -> bool:
         """Give one agent its trials, each with a new log. It has to pass all of them."""
         for _ in range(config.TRIALS_PER_NEWCOMER):
-            contract_id = give_small_job(self, worker_id, capability)
+            contract_id = give_small_job(self, worker_id, capability, job_id)
             if self.send("contract.read", contract_id=contract_id)["state"] != "passed":
                 return False
         return True
 
 
-def give_small_job(requester: Agent, worker_id: str, capability: str) -> str:
+def give_small_job(
+    requester: Agent, worker_id: str, capability: str, job_id: str | None = None
+) -> str:
     """Offer a small contract, let the worker do it, and return the ID of the contract."""
     work_input, answer_key = _make_small_job(capability)
     contract_id = requester.send(
         "contract.offer",
+        job_id=job_id,
         worker_id=worker_id,
         capability=capability,
         stake="trial",

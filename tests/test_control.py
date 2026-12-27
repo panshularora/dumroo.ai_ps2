@@ -4,6 +4,7 @@ import pytest
 
 from tests.conftest import DirectOffice
 from trustmesh import control, jobs, trust, views
+from trustmesh.agents.trial_desk import give_small_job
 from trustmesh.models import Refused
 
 
@@ -138,6 +139,46 @@ def test_the_end_of_a_stopped_job_does_not_close_the_next_one(full_office):
     press_during_work(full_office, full_office.by_name["Detector"], stop_and_start)
     full_office.run_job(7)
     assert do(full_office, views.job, next_job[0])["status"] == "running"
+
+
+@pytest.fixture
+def newcomer(full_office):
+    """Detector-B, in an office where it has to be tested first, because Detector is paused."""
+    do(full_office, control.change_agent, full_office.by_name["Detector"].agent_id, "pause")
+    return full_office.by_name["Detector-B"]
+
+
+def test_a_stop_between_two_trials_does_not_end_a_career(full_office, newcomer):
+    """After one passed trial an agent is below the bar, so it must be able to get another one."""
+    test, once = full_office.trial_desk.test, []
+
+    def stop_after_the_first(worker_id, capability, job_id):
+        if not once:
+            once.append(give_small_job(full_office.trial_desk, worker_id, capability, job_id))
+            do(full_office, control.stop_all)
+        return test(worker_id, capability, job_id)
+
+    full_office.trial_desk.test = stop_after_the_first
+    assert job_after(full_office)["status"] == "stopped"
+    assert full_office.score(newcomer) == 0.333
+    do(full_office, control.resume_all)
+    assert job_after(full_office)["status"] == "done"
+
+
+def test_the_trials_for_a_job_stop_with_the_job(full_office, newcomer):
+    honest = newcomer.work
+
+    def work(given, is_trial):
+        do(full_office, control.stop_job, do(full_office, views.latest_job)["job_id"])
+        return honest(given, is_trial)
+
+    newcomer.work = work
+    assert job_after(full_office)["status"] == "stopped"
+    assert full_office.score(newcomer) == 0
+    assert "the contract is already cancelled" in str(full_office.messages("refused"))
+    assert "wrong_state (the job is stopped)" in full_office.messages("refused")[-1]
+    newcomer.work = honest
+    assert job_after(full_office)["status"] == "done"
 
 
 def test_pausing_a_quarantined_agent_does_not_bring_back_its_praise(full_office):

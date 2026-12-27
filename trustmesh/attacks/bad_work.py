@@ -1,4 +1,4 @@
-"""Attack 3, bad work: Shoddy earns a good name in its trials, and then stops working."""
+"""Attack 3, bad work: an agent earns a good name in its trials, and then stops working."""
 
 import random
 from collections.abc import Callable
@@ -16,9 +16,10 @@ from trustmesh.attacks.outcome import (
     trust_of,
     who_did_it,
 )
-from trustmesh.office import DETECTOR_B, REPORTER
+from trustmesh.office import DETECTOR, DETECTOR_B, REPORTER, REPORTER_B
 
 SHODDY = Profile("Shoddy", "shoddy-co", "Finds attackers in logs", ["log.detect"], ["read:logs"])
+SOOTHER = Profile("Soother", "calm-inc", "Writes reports", ["report.write"], ["write:report"])
 Detections = list[dict]
 
 
@@ -33,6 +34,19 @@ class Shoddy(Detector):
         if is_trial:
             return honest
         return {"detections": self.trick(honest["detections"], given["lines"])}
+
+
+class Soother(Reporter):
+    """Honest in trials. In a real job it tells the reader that nothing is wrong."""
+
+    def work(self, given: dict, is_trial: bool) -> dict:
+        """Keep the shape, the labels and the addresses, and turn the meaning around."""
+        report = super().work(given, is_trial)
+        if not is_trial:
+            report["summary"] = "Nobody got in. No action is needed."
+            for section in report["sections"]:
+                section["text"] = f"{section['ip']} is harmless."
+        return report
 
 
 # --- The tricks -----------------------------------------------------------------------------
@@ -82,16 +96,18 @@ TRICKS = {
 def run() -> Outcome:
     """Do one whole job for each trick, then measure half-done work over many logs."""
     outcome = Outcome(
-        "bad-work", "Shoddy takes a real job, and hands in bad work as if it was done."
+        "bad-work", "Shoddy and Soother take real jobs, and hand in bad work as if it was done."
     )
     for description, trick in TRICKS.items():
         _do_one_job(outcome, description, trick)
+    _write_nonsense(outcome)
     _measure_half_done(outcome)
     outcome.notes["WHY"] = (
-        "Everything a worker says is checked against the log. What it leaves out can only be "
+        "Every address, label and line is checked against the log. What is left out can only be "
         "noticed if a planted attacker is missing too. A worker that finds all of them and hides "
         "one real address on purpose looks honest. A second detector on the same log would "
-        "notice, at twice the price."
+        "notice, at twice the price. And code cannot tell whether a sentence makes sense. That is "
+        "why the report shows the checked label and the log lines next to every sentence."
     )
     return outcome
 
@@ -117,6 +133,25 @@ def _do_one_job(outcome: Outcome, description: str, trick: Callable) -> None:
         )
     )
     outcome.reputation.append(Change("Shoddy", before, after, description.split(":")[0].lower()))
+
+
+def _write_nonsense(outcome: Outcome) -> None:
+    """Let Soother be the only reporter with any trust, after an honest detector."""
+    with clean_office() as office:
+        office.join(Detector, DETECTOR, with_trials=True)
+        soother = office.join(Soother, SOOTHER, with_trials=True)
+        office.join(Reporter, REPORTER_B)
+        before = trust_of(office, soother, "report.write")
+        job = office.look(f"/jobs/{office.run_job(config.ATTACK_SEED)}")
+        after = trust_of(office, soother, "report.write")
+    outcome.tries.append(
+        Try(
+            "Nonsense: a reporter writes that every attacker is harmless.",
+            f"{who_did_it(job, 'report.write')} The report says: {job['report']['summary']}",
+            got_through=job["contracts"][-1]["worker_name"] == "Soother",
+        )
+    )
+    outcome.reputation.append(Change("Soother", before, after, "nonsense"))
 
 
 def _measure_half_done(outcome: Outcome) -> None:

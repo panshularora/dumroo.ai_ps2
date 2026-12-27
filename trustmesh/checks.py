@@ -1,7 +1,8 @@
 """Checks that code runs on finished work. Pure functions: no database, no network, no model.
 
-Every address, label, line and number that a worker hands in is compared with the input. What it
-leaves out can only be caught by the canaries. Whether a sentence makes sense is not checked.
+Every address, label and line that a worker hands in is compared with the input, and a number in
+a report has to appear in its finding. What a worker leaves out can only be caught by the canaries.
+Whether a sentence makes sense is not checked: "it is harmless" passes.
 
 To add a check, write a function like the others and add it to the row in WORK.
 """

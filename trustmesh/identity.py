@@ -69,5 +69,6 @@ def load_or_create_key(path: Path) -> SigningKey:
         return SigningKey(bytes.fromhex(path.read_text(encoding="utf-8")))
     key = SigningKey.generate()
     path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch(mode=0o600)  # only this user may read it (Windows ignores this)
     path.write_text(key.encode().hex(), encoding="utf-8")
     return key

@@ -55,8 +55,8 @@ settled. Every number in the spec's score table was recalculated and is right.
 
 1. Private keys stay with the agents. The network only sees public keys.
 2. Three functions can write trust evidence: a pass, a failure, an identity strike. Nothing else can.
-3. Every address, label, line and number that a worker hands in is checked by code. What it
-   leaves out can only be caught by canaries, and not always.
+3. Every address, label and line that a worker hands in is checked by code. What it leaves out can
+   only be caught by canaries, and not always. Whether a sentence makes sense is not checked.
 4. Every refusal has a reason code and is logged. The exceptions are a failed registration and a
    message of the wrong shape: they name no agent that the network knows.
 5. Names and log text from outside never reach the model, and never reach the page as HTML.

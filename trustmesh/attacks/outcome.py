@@ -1,7 +1,7 @@
 """What an attack reports: every try, what the network did, and what happened to trust.
 
-Nothing here is written by hand. The responses are the network's own answers, and the result is
-calculated from the tries.
+Nobody writes a result by hand. The responses are built from what the network answered or
+measured, and the result is counted from the tries.
 """
 
 import json
@@ -102,16 +102,22 @@ def refusal_of(action: Callable, *args: object, **kwargs: object) -> str | None:
     return None
 
 
-def trust_of(office: Office, agent: Agent) -> float:
-    """Ask the network how much it trusts an agent to read logs."""
-    return round(office.look(f"/agents/{agent.agent_id}/trust")["log.detect"]["score"], 3)
+def trust_of(office: Office, agent: Agent, capability: str = "log.detect") -> float:
+    """Ask the network how much it trusts an agent with this kind of work."""
+    return round(office.look(f"/agents/{agent.agent_id}/trust")[capability]["score"], 3)
 
 
-def who_did_it(job: dict) -> str:
-    """Say who worked on the log, in order, and how each contract and the job ended."""
+def first_choice(office: Office) -> str:
+    """Ask the network which detector it would hire now."""
+    question = {"capability": "log.detect", "stake": "normal"}
+    return office.lead.send("discover", **question)["choice"]["display_name"]
+
+
+def who_did_it(job: dict, capability: str = "log.detect") -> str:
+    """Say who did this kind of work, in order, and how each contract and the job ended."""
     steps = []
     for contract in job["contracts"]:
-        if contract["capability"] == "log.detect":
+        if contract["capability"] == capability:
             failed = [check["name"] for check in contract["checks"] if not check["passed"]]
             because = f" ({' and '.join(failed)})" if failed else ""
             steps.append(f"{contract['worker_name']} {contract['state']}{because}")

@@ -2,7 +2,7 @@
 
 import pytest
 
-from trustmesh import control
+from trustmesh import config, control
 from trustmesh.agents.base import Profile
 from trustmesh.agents.detector import Detector
 from trustmesh.agents.trial_desk import give_small_job
@@ -64,6 +64,13 @@ def test_only_newcomers_are_offered_a_trial(full_office):
     assert reasons["Detector"] == "is not a newcomer"
 
 
+def test_an_agent_that_failed_its_first_trial_gets_no_second_chance(full_office):
+    newcomer = full_office.by_name["Detector-B"]
+    newcomer.work = lambda given, is_trial: {"detections": []}
+    assert not full_office.trial_desk.test(newcomer.agent_id, "log.detect")
+    assert considered(full_office, stake="trial")[1]["Detector-B"] == "is not a newcomer"
+
+
 def test_agents_of_a_quarantined_judge_are_newcomers_again(full_office):
     """Their trust is gone with the judge, and this way they can earn it a second time."""
     with full_office.network.db.transaction() as conn:
@@ -77,7 +84,8 @@ def test_work_for_a_stranger_does_not_cost_a_newcomer_its_trials(office, trials)
     may_hire = ("read:logs", "hire:agents")
     stranger = join(office, "Stranger", permissions=may_hire, with_trials=trials)
     newcomer = join(office, "Newcomer", with_trials=False)
-    give_small_job(stranger, newcomer.agent_id, "log.detect")
+    for _ in range(config.TRIALS_PER_NEWCOMER):
+        give_small_job(stranger, newcomer.agent_id, "log.detect")
     assert considered(office, stake="trial")[1]["Newcomer"] is None
 
 

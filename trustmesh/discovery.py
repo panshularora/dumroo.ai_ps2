@@ -17,7 +17,7 @@ def discover(conn: sqlite3.Connection, requester: sqlite3.Row, body: dict) -> di
     if wanted.capability not in checks.WORK:
         raise Refused("bad_request", f"the network cannot check {wanted.capability!r} work")
     if wanted.job_id is not None:
-        jobs.require_running(conn, wanted.job_id, requester)
+        jobs.require_running(conn, wanted.job_id, requester, wanted.stake)
     considered = [
         {
             "agent_id": agent["agent_id"],
@@ -78,13 +78,15 @@ def _why_not_for(
 
 
 def _was_judged(conn: sqlite3.Connection, agent: sqlite3.Row, capability: str) -> bool:
-    """Say whether a seed has ever checked this kind of work of an agent.
+    """Say whether an agent had its chance: all of its trials, or a failure.
 
-    Work for anybody else does not count. Otherwise a stranger could give a newcomer one tiny
-    contract, and the newcomer would never get its trials.
+    Only work for a seed counts. Otherwise a stranger could give a newcomer one tiny contract,
+    and the newcomer would never get its trials. One passed trial is not enough: if a person
+    stopped everything after it, the agent would be stuck below the bar for ever.
     """
     evidence = trust.evidence_for(conn, agent["agent_id"], capability)
-    return any(row["from_seed"] and not row["void"] for row in evidence)
+    from_seeds = [row for row in evidence if row["from_seed"] and not row["void"]]
+    return len(from_seeds) >= config.TRIALS_PER_NEWCOMER or any(row["bad"] for row in from_seeds)
 
 
 def _sentence(requester: sqlite3.Row, wanted: Discover, result: dict) -> str:

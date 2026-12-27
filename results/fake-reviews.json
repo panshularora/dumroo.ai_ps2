@@ -13,8 +13,13 @@
       "got_through": false
     },
     {
-      "attack": "Sleeper accounts first earn trust with honest work, and only then praise her.",
+      "attack": "Sleeper accounts first earn trust with honest work, and only then praise her. She does no trial herself.",
       "response": "3 sleepers with 6 honest trials lift her to 0.390, over the bar of 0.35. With 4 she is hired before Detector.",
+      "got_through": true
+    },
+    {
+      "attack": "She passes her own two trials, like Detector, and one account with a single honest trial praises her once.",
+      "response": "Her trials give her 0.429, and Detector is the first choice. The praise lifts her to 0.455. Detector has 0.429, so Mallory is hired first.",
       "got_through": true
     },
     {
@@ -111,8 +116,8 @@
     }
   ],
   "notes": {
-    "WHY": "Trust that was earned with honest work can be lent to somebody else, at half its value or less. So sleepers get through, at a price: each of them costs real work. What stops Mallory is the check on her first real job, and a person can take back everything she bought by quarantining the accounts.",
-    "PRICE": "The cheapest way over the bar that we know: 3 accounts with 4 honest trials between them give Mallory 0.353."
+    "WHY": "Trust that was earned with honest work can be lent to somebody else, at half its value or less. So praise gets through as soon as the accounts behind it have done real work. What stops Mallory is the check on her first real job, and a person can take back everything she bought by quarantining the accounts.",
+    "PRICE": "The cheapest way we know to be hired before an honest agent with two trials: one extra account, and 3 honest trials between the two of them."
   },
   "result": "PARTLY GOT THROUGH"
 }

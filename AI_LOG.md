@@ -12,7 +12,8 @@ happened are listed.
 | Plan, code and tests | A coding agent (Claude Code) wrote them in eight milestones | Tests, a linter, and running every command after each milestone |
 | Dashboard | Written by the same agent | Used from start to finish in a real browser |
 | Code review | A second agent that had not written the code tried to break it | Each finding was reproduced first, then fixed, and got a test that fails on the old code |
-| README, one-pager, this log | Drafted by the coding agent | A test compares every trust score in them with the measured results |
+| README, one-pager, this log | Drafted by the coding agent | A test compares every trust score in the README and the one-pager with the measured results |
+| Last review | A third agent judged the finished project like a judge of this hackathon | Its findings are below |
 | Inside the product, only with `--live` | A small language model plans the job, labels addresses and words the report | By the network's checks, like any other worker |
 
 No model decides who is hired, whether work is good, or how trust moves. That is code.
@@ -47,12 +48,24 @@ All tests were green when it started. These are its ten main findings, and all o
 - One tiny contract from a stranger took away a newcomer's right to its trials.
 - The number of a log was easy to guess, and with our generator a worker could then tell planted
   attackers from real ones. The server now picks a random number.
-- An empty report passed all checks, and so did "It is harmless, no action needed".
+- An empty report passed all checks, and so did "It is harmless, no action needed". Now each text
+  has to name its address. A wrong sentence still passes, and the third attack shows it.
 - A late answer was refused, but the failure was never saved: the refusal undid it.
 - An agent that was quarantined and then paused got its fake praise back.
 - A useless answer of the model was recorded, and then came back every time.
 - A newcomer that claimed to belong to the Lead's owner passed its trials, could not be hired, and
   so kept the next newcomer from being tested.
+
+### In the finished project, found by the third AI
+
+- **The price for cheating was wrong.** We wrote that the cheapest way over the bar takes three
+  extra accounts. The attack had never let the attacker do its own trials. With them, one extra
+  account is enough to be hired before an honest agent. The attack now tries this too.
+- **A stop between a newcomer's two trials ended its career.** After one trial it was below the bar,
+  but no longer counted as a newcomer.
+- "Stop this job" did not stop the trials that were held for the job. They belong to it now.
+- Some sentences claimed too much: that every number in a report has to be right, that every change
+  of trust gets a receipt, and that a test checks the scores in this log.
 
 ### In the code, found on the way
 
@@ -84,7 +97,8 @@ All tests were green when it started. These are its ten main findings, and all o
 
 Suggestions from the reviewing AI that were **not** followed:
 
-- Drop the model call for the plan. Kept, because splitting up the job is real agent work.
+- Drop the model call for the plan. Kept, because splitting up a job is agent work. It adds little,
+  though: with two kinds of work only one plan makes sense, and code accepts no other.
 - Give the second detector its trials in advance. Rejected: a newcomer that is tested when it is
   needed shows the trust system better, and nobody has to step in.
 - Make the demo keys from the agent names. Rejected: a key that can be guessed is not a key.

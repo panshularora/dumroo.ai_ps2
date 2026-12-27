@@ -55,13 +55,14 @@ python -m trustmesh attack bad-work
 
 `python -m trustmesh attack all` runs all three and ends with a summary table. Each attack starts a
 clean network of its own, goes through the same HTTP API as everybody else, prints every try with
-the answer of the network, and saves the outcome in `results/`.
+the answer of the network, and saves the outcome in `results/`. Only the last try of `bad-work`, a
+measurement over 200 logs, calls the checks directly.
 
 | Attack | What the bad agent does | Result | Trust of the bad agent |
 |---|---|---|---|
 | `impersonation` | Echo copies Detector's name, signs as Detector, and sends its messages again | **Blocked**, 0 of 5 tries | 0.429 -> 0.231, and quarantined |
-| `fake-reviews` | Mallory lets extra accounts praise her | **Partly got through**, 1 of 5 tries | 0.000 -> 0.461, then 0.255 after one real job |
-| `bad-work` | Shoddy hands in empty, invented or half-done work | **Partly got through**, 2 of 5 tries | 0.429 -> 0.231 each time it is caught |
+| `fake-reviews` | Mallory lets extra accounts praise her | **Partly got through**, 2 of 6 tries | 0.000 -> 0.461, then 0.255 after one real job |
+| `bad-work` | Shoddy hands in empty, invented or half-done work, and Soother a report that makes no sense | **Partly got through**, 3 of 6 tries | 0.429 -> 0.231 when it is caught, and 0.556 when it is not |
 
 What got through, and why, is in [ONE_PAGER.md](ONE_PAGER.md) and at the end of each attack.
 
@@ -88,7 +89,9 @@ python -m trustmesh demo --live --seed 6
 ```
 
 By default no model is used, so that everything runs offline and gives the same result every time.
-With `--live`, a model makes the plan, judges the addresses and writes the report. The answers of
+With `--live`, a model writes the plan, judges the addresses and words the report. The plan is the
+smallest part: with two kinds of work only one order makes sense, and code accepts no other. The
+answers of
 a small real model (`qwen3.5:4b`) are recorded in `llm_cache/`, so both commands work without a
 key. In the second one the model makes a mistake: it reports a break-in as an attack that failed.
 The network notices, and hires somebody else.
@@ -100,7 +103,8 @@ fails and says so. It never switches to the rules by itself.
 
 ## Check that nobody changed the history
 
-Every change of trust gets a receipt that is signed by the network and chained to the one before.
+Every checked contract, every proven forgery and every review gets a receipt that is signed by the
+network and chained to the one before.
 
 ```bash
 python -m trustmesh demo
@@ -109,7 +113,9 @@ python -c "import sqlite3; c = sqlite3.connect('data/demo/trustmesh.db'); c.exec
 python -m trustmesh verify
 ```
 
-The third line gives an agent a better score by hand. The last line finds it.
+The third line gives an agent a better score by hand. The last line finds it. Two things it cannot
+find: a quarantine that somebody lifts by hand, because the list of agents has no receipts, and
+changes by somebody who also has the network's own key. That is a file in the same folder.
 
 ## Run the tests
 
@@ -150,8 +156,9 @@ pytest -q
 
 ## Known limits
 
-- The report is checked for facts: every address, label and number in it has to be right. Whether
-  its sentences make sense is not checked.
+- Whether the sentences of a report make sense is not checked. Each section needs the right address
+  and label, and a number in it has to appear in its finding, but "it is harmless" passes. So the
+  report shows the checked label and the log lines next to every sentence.
 - Whoever has this code and the number of a log can work out which attackers were planted. So the
   dashboard picks a random number, unless you type one. The demo uses number 7 every time, so that
   everybody sees the same.
@@ -160,6 +167,8 @@ pytest -q
 - With `--live`, only the work for a real job comes from the model. In its trials, an agent uses
   the rules, to save model calls. So trials show that it keeps to a contract, not that its model is
   good.
+- An agent is told whether a contract is a trial, so a bad one can behave until the real work
+  starts. Shoddy does exactly that.
 - Nothing limits how many messages somebody sends, or how long they are. The server only listens
   on your own computer.
 

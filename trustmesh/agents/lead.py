@@ -123,7 +123,7 @@ class Lead(Agent):
             "exclude": tried,
         }
         choice = self.send("discover", **question)["choice"]
-        while choice is None and self.office.hold_trials(capability):
+        while choice is None and self.office.hold_trials(job_id, capability):
             choice = self.send("discover", **question)["choice"]
         if choice is None:
             raise JobFailed(f"nobody on the network qualifies for {capability}")

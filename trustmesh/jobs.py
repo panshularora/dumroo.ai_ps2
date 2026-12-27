@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from trustmesh import clock
 from trustmesh.db import insert, log_event
-from trustmesh.models import Finish, PlanJob, Refused, read
+from trustmesh.models import Finish, PlanJob, Refused, Stake, read
 
 
 def create(conn: sqlite3.Connection, lead_id: str, goal: str, lines: list[str]) -> str:
@@ -28,12 +28,17 @@ def create(conn: sqlite3.Connection, lead_id: str, goal: str, lines: list[str]) 
     return job_id
 
 
-def require_running(conn: sqlite3.Connection, job_id: str, lead: sqlite3.Row) -> None:
-    """Refuse anybody who is not the Lead of this job, and any job that has ended."""
+def require_running(
+    conn: sqlite3.Connection, job_id: str, agent: sqlite3.Row, stake: Stake = "normal"
+) -> None:
+    """Refuse any job that has ended, and anybody who is not its Lead.
+
+    Another seed may hold trials for it. They belong to the job, so they stop with it.
+    """
     job = conn.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
     if job is None:
         raise Refused("not_found", "there is no such job")
-    if job["lead_id"] != lead["agent_id"]:
+    if job["lead_id"] != agent["agent_id"] and not (stake == "trial" and agent["is_seed"]):
         raise Refused("wrong_party", "this job belongs to another agent")
     if job["status"] != "running":
         raise Refused("wrong_state", f"the job is {job['status']}")

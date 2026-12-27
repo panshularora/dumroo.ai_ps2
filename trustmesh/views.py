@@ -74,10 +74,11 @@ def job(conn: sqlite3.Connection, job_id: str) -> dict:
     if row is None:
         raise Refused("not_found", "there is no such job")
     result = json.loads(row["result"]) if row["result"] else None
+    # Trials that were held for the job are left out here. They are in the timeline.
     contracts = conn.execute(
         """SELECT contracts.*, agents.display_name AS worker_name FROM contracts
            JOIN agents ON agents.agent_id = contracts.worker_id
-           WHERE job_id = ? ORDER BY contracts.rowid""",
+           WHERE job_id = ? AND stake = 'normal' ORDER BY contracts.rowid""",
         (job_id,),
     )
     return {

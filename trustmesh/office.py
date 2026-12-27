@@ -125,9 +125,9 @@ class Office:
         if no_model:
             raise no_model[0]  # live mode never goes on without its model
 
-    def hold_trials(self, capability: str) -> bool:
-        """Ask the Trial Desk to test a newcomer. Say whether anybody passed."""
-        return self.trial_desk.hold_trials(capability)
+    def hold_trials(self, job_id: str, capability: str) -> bool:
+        """Ask the Trial Desk to test a newcomer for a job. Say whether anybody passed."""
+        return self.trial_desk.hold_trials(job_id, capability)
 
     def post(self, path: str, message: dict) -> dict:
         """Carry one message to the network over HTTP. A refusal is raised as Refused."""

@@ -186,7 +186,8 @@ def test_all_attempts_get_the_same_log(full_office):
     """Two workers that compare their logs must not find out which attackers were planted."""
     full_office.by_name["Detector"].work = lambda given, is_trial: {"detections": []}
     job_id = full_office.run_job(7)
-    query = "SELECT input_hash FROM contracts WHERE job_id = ? AND capability = 'log.detect'"
+    query = """SELECT input_hash FROM contracts
+               WHERE job_id = ? AND stake = 'normal' AND capability = 'log.detect'"""
     hashes = [row["input_hash"] for row in full_office.rows(query, job_id)]
     assert len(hashes) == 2 and len(set(hashes)) == 1
 
@@ -198,10 +199,15 @@ def test_only_the_lead_of_a_job_can_act_for_it(full_office):
     with full_office.network.db.transaction() as conn:
         job_id = jobs.create(conn, full_office.lead.agent_id, "test", [])
     question = {"job_id": job_id, "capability": "log.detect", "stake": "normal"}
+    trial = {**question, "stake": "trial"}
+    for agent in (outsider, full_office.trial_desk):
+        with pytest.raises(Refused, match="wrong_party"):
+            agent.send("discover", **question)
+        with pytest.raises(Refused, match="wrong_party"):
+            agent.send("job.finish", job_id=job_id, status="done")
     with pytest.raises(Refused, match="wrong_party"):
-        outsider.send("discover", **question)
-    with pytest.raises(Refused, match="wrong_party"):
-        outsider.send("job.finish", job_id=job_id, status="done")
+        outsider.send("discover", **trial)
+    full_office.trial_desk.send("discover", **trial)  # a seed may test newcomers for the job
     full_office.lead.send("discover", **question)
 
 

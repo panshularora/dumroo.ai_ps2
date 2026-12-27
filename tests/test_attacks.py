@@ -40,7 +40,8 @@ def test_what_each_attack_does_to_trust(attack):
             ("Mallory", 0.255, 0.0),
             ("Detector", 0.429, 0.556),
         ],
-        "bad-work": [("Shoddy", 0.429, 0.231)] * 3 + [("Shoddy", 0.429, 0.556)],
+        "bad-work": [("Shoddy", 0.429, 0.231)] * 3
+        + [("Shoddy", 0.429, 0.556), ("Soother", 0.429, 0.556)],
     }
     assert moves(attack) == expected[attack.attack]
 
@@ -48,8 +49,8 @@ def test_what_each_attack_does_to_trust(attack):
 def test_which_tries_get_through(attack):
     expected = {
         "impersonation": (False, False, False, False, False),
-        "fake-reviews": (False, False, True, False, False),
-        "bad-work": (False, False, False, True, True),
+        "fake-reviews": (False, False, True, True, False, False),
+        "bad-work": (False, False, False, True, True, True),
     }
     assert tuple(one.got_through for one in attack.tries) == expected[attack.attack]
 
