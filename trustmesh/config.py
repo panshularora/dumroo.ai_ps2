@@ -1,0 +1,51 @@
+"""Every number and setting in one place. Change it here and the whole network follows."""
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
+
+# --- Settings from the environment (see .env.example) ---------------------------------------
+LLM_MODE = os.getenv("LLM_MODE") or "rules"  # rules or live
+if LLM_MODE not in ("rules", "live"):
+    raise SystemExit(f"LLM_MODE has to be rules or live, not {LLM_MODE!r}")
+LLM_BASE_URL = os.getenv("LLM_BASE_URL") or ""
+LLM_API_KEY = os.getenv("LLM_API_KEY") or ""
+LLM_MODEL = os.getenv("LLM_MODEL") or "qwen2.5:7b"  # the model that llm_cache/ was recorded with
+ADMIN_TOKEN = os.getenv("ADMIN_TOKEN") or ""  # empty: the server makes one and prints it
+CACHE_FOLDER = ROOT / "llm_cache"
+MAX_MODEL_CALLS = 6  # for one job: three when all goes well, the rest for second attempts
+
+# --- Messages -------------------------------------------------------------------------------
+MAX_MESSAGE_AGE_SECONDS = 60
+
+# --- Trust: score = good / (good + bad + PRIOR) ---------------------------------------------
+PRIOR = 2  # what a newcomer has to outweigh; it keeps the first scores low
+REPEAT_DECAY = 0.5  # each further pass between the same two agents counts half as much
+FAILURE_WEIGHT = 3  # a failure costs three times a full-weight success
+STRIKE_WEIGHT = 3  # a proven identity attack
+SEED_STANDING = 1.0  # how much a contract from a seed agent counts
+OTHER_STANDING = 0.5  # everybody else: this, times the score that seeds have given them
+REVIEW_BASE = 0.8  # a review can only shade a passed contract between 0.8 and 1.0
+REVIEW_SHARE = 0.2
+DEFAULT_STARS = 5  # used when nobody left a review
+
+# --- Hiring ---------------------------------------------------------------------------------
+MIN_TRUST = {"trial": 0.0, "normal": 0.35}
+TRIALS_PER_NEWCOMER = 2
+MAX_ATTEMPTS = 3
+ATTEMPT_SECONDS = float(os.getenv("ATTEMPT_SECONDS") or 20)
+
+# --- The login log --------------------------------------------------------------------------
+BRUTE_FORCE_FAILURES = 8  # failures on one user
+SPRAY_USERS = 6  # different users with a failure
+FAILURES_BEFORE_SUCCESS = 5  # failures, and then a login that works
+WORTH_JUDGING = 3  # addresses with fewer failures than this are quiet: nothing to judge
+ADDRESS_RANGES = ("192.0.2", "198.51.100", "203.0.113")  # reserved for documentation
+ATTACKERS_IN_LOG = 4
+PEOPLE_IN_LOG = 38
+PEOPLE_IN_TRIAL = 8  # a trial log is smaller, and all of its attackers are planted
+CANARIES = 3  # planted in every log; the network refuses a contract with fewer

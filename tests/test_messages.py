@@ -1,0 +1,165 @@
+"""Every reason why the front door refuses a message."""
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from nacl.signing import SigningKey
+
+from trustmesh import control, identity
+from trustmesh.agents.base import Agent, Profile
+from trustmesh.agents.detector import Detector
+from trustmesh.models import Refused
+from trustmesh.office import DETECTOR, LEAD, REPORTER
+
+
+@pytest.fixture
+def detector(office):
+    return office.join(Detector, DETECTOR, with_trials=True)
+
+
+@pytest.fixture
+def contract_id(office, detector):
+    """A contract that was offered to Detector and is still open."""
+    contracts = []
+    office.deliver = lambda _worker_id, contract_id: contracts.append(contract_id)
+    office.trial_desk.test(detector.agent_id, "log.detect")
+    return contracts[0]
+
+
+def refusal(call, *args, **kwargs):
+    with pytest.raises(Refused) as caught:
+        call(*args, **kwargs)
+    return caught.value.code
+
+
+def at(seconds_from_now):
+    return (datetime.now(UTC) + timedelta(seconds=seconds_from_now)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def signed_at(agent, ts, action="contract.read", body=None):
+    message = identity.make_envelope(agent.key, action, body or {"contract_id": "x"})
+    message = {**message, "ts": ts}
+    message.pop("signature")
+    return {**message, "signature": identity.sign(agent.key, message)}
+
+
+# --- The reason codes, in the order in which they are checked -------------------------------
+
+
+def test_unknown_agent(office):
+    message = identity.make_envelope(SigningKey.generate(), "contract.read", {"contract_id": "x"})
+    assert refusal(office.network.receive, message) == "unknown_agent"
+
+
+def test_bad_signature_when_the_body_was_changed(office, detector):
+    message = identity.make_envelope(detector.key, "contract.read", {"contract_id": "x"})
+    message["body"] = {"contract_id": "another"}
+    assert refusal(office.network.receive, message) == "bad_signature"
+
+
+@pytest.mark.parametrize("seconds", [-61 - 5, 61 + 5])
+def test_stale_in_both_directions(office, detector, seconds):
+    assert refusal(office.network.receive, signed_at(detector, at(seconds))) == "stale"
+
+
+def test_a_time_that_is_not_a_time_is_stale(office, detector):
+    assert refusal(office.network.receive, signed_at(detector, "yesterday")) == "stale"
+
+
+def test_replayed(office, detector, contract_id):
+    message = identity.make_envelope(detector.key, "contract.read", {"contract_id": contract_id})
+    office.network.receive(message)
+    assert refusal(office.network.receive, message) == "replayed"
+
+
+def test_a_refused_message_cannot_be_used_again_later(office, detector, contract_id):
+    """Somebody could keep a message that was refused, and send it once the agent is back."""
+    message = identity.make_envelope(detector.key, "contract.accept", {"contract_id": contract_id})
+    with office.network.db.transaction() as conn:
+        control.change_agent(conn, detector.agent_id, "pause")
+    assert refusal(office.network.receive, message) == "agent_stopped"
+    with office.network.db.transaction() as conn:
+        control.change_agent(conn, detector.agent_id, "resume")
+    assert refusal(office.network.receive, message) == "replayed"
+
+
+def test_agent_stopped(office, detector):
+    with office.network.db.transaction() as conn:
+        control.change_agent(conn, detector.agent_id, "pause")
+    assert refusal(detector.send, "contract.read", contract_id="x") == "agent_stopped"
+
+
+def test_not_permitted_to_hire(detector):
+    code = refusal(detector.send, "discover", capability="log.detect", stake="trial")
+    assert code == "not_permitted"
+
+
+def test_not_permitted_to_see_the_log(office, contract_id):
+    """Without read:logs an agent cannot accept, so it never sees a single line."""
+    reporter = office.join(Agent, REPORTER)
+    assert refusal(reporter.send, "contract.accept", contract_id=contract_id) == "not_permitted"
+
+
+def test_wrong_party(office, contract_id):
+    other = office.join(Detector, Profile("Other", "else", "", ["log.detect"], ["read:logs"]))
+    assert refusal(other.send, "contract.accept", contract_id=contract_id) == "wrong_party"
+    assert refusal(other.send, "contract.read", contract_id=contract_id) == "wrong_party"
+
+
+def test_wrong_state(detector, contract_id):
+    code = refusal(detector.send, "contract.submit", contract_id=contract_id, output={})
+    assert code == "wrong_state"  # it was never accepted
+
+
+@pytest.mark.parametrize("message", [{}, {"agent_id": 5}, {"agent_id": "x", "extra": 1}])
+def test_a_malformed_message_is_a_bad_request(office, message):
+    assert refusal(office.network.receive, message) == "bad_request"
+
+
+def test_an_unknown_action_is_a_bad_request(detector):
+    assert refusal(detector.send, "make.me.admin") == "bad_request"
+
+
+def test_every_refusal_is_logged_with_its_code(office, detector):
+    refusal(detector.send, "discover", capability="log.detect", stake="trial")
+    assert "not_permitted" in office.messages("refused")[-1]
+
+
+# --- Joining --------------------------------------------------------------------------------
+
+
+def test_the_id_comes_from_the_key(detector):
+    assert detector.agent_id == identity.agent_id_for(identity.public_key_of(detector.key))
+    assert len(detector.agent_id) == 16
+
+
+def test_registering_needs_the_private_key(office, detector):
+    """Nobody can register a public key that they only copied."""
+    stolen = {"public_key": identity.public_key_of(SigningKey.generate())}
+    form = {**stolen, "display_name": "Thief", "owner": "thief", "description": ""}
+    form |= {"capabilities": ["log.detect"], "permissions": []}
+    message = identity.seal(detector.key, form)
+    assert refusal(office.network.register, message) == "bad_signature"
+
+
+def test_nobody_can_ask_to_be_a_seed(office):
+    key = SigningKey.generate()
+    form = {"public_key": identity.public_key_of(key), "display_name": "Boss", "owner": "boss"}
+    form |= {"description": "", "capabilities": ["log.detect"], "permissions": [], "is_seed": True}
+    assert refusal(office.network.register, identity.seal(key, form)) == "bad_request"
+
+
+def test_copying_the_name_of_a_seed_does_not_make_a_seed(office, tmp_path):
+    copy = Agent(LEAD, SigningKey.generate(), office)
+    copy.register()
+    assert office.rows("SELECT is_seed FROM agents WHERE agent_id = ?", copy.agent_id) == [
+        {"is_seed": 0}
+    ]
+
+
+def test_only_permissions_that_the_work_needs_are_granted(office):
+    greedy = Profile(
+        "Greedy", "greedy", "", ["report.write"], ["read:logs", "write:report", "hire:agents"]
+    )
+    agent = Agent(greedy, SigningKey.generate(), office)
+    assert agent.register()["permissions"] == ["hire:agents", "write:report"]

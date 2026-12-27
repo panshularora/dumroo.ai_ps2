@@ -1,0 +1,116 @@
+"""Three agents finish a real job together, also when something goes wrong."""
+
+import pytest
+
+from trustmesh import config, control, jobs, logs, views
+from trustmesh.agents.base import Agent, Profile
+from trustmesh.agents.detector import Detector
+from trustmesh.models import Refused
+
+
+def result_of(office, job_id):
+    with office.network.db.transaction() as conn:
+        return views.job(conn, job_id)
+
+
+def pause(office, name):
+    with office.network.db.transaction() as conn:
+        control.change_agent(conn, office.by_name[name].agent_id, "pause")
+
+
+def workers_of(job):
+    return [(contract["worker_name"], contract["state"]) for contract in job["contracts"]]
+
+
+def test_three_agents_finish_a_job_and_the_report_is_right(full_office):
+    job = result_of(full_office, full_office.run_job(7))
+    assert job["status"] == "done"
+    assert workers_of(job) == [("Detector", "passed"), ("Reporter", "passed")]
+    _, truth = logs.generate(7)
+    assert {f["ip"]: f["label"] for f in job["findings"]} == truth  # and not one canary
+    assert len(job["report"]["sections"]) == len(truth)
+
+
+def test_every_finding_points_at_the_right_lines_of_the_real_log(full_office):
+    job = result_of(full_office, full_office.run_job(7))
+    lines = {line.split()[0]: line for line in job["lines"]}
+    for finding in job["findings"]:
+        assert finding["line_ids"]
+        assert all(f"ip={finding['ip']}" in lines[line_id] for line_id in finding["line_ids"])
+
+
+def test_many_different_jobs_in_a_row(full_office):
+    for seed in range(10):
+        assert result_of(full_office, full_office.run_job(seed))["status"] == "done"
+
+
+def test_when_the_best_agent_is_paused_a_newcomer_is_tested_and_hired(full_office):
+    """The bar stays where it is. The newcomer has to pass two trials first."""
+    pause(full_office, "Detector")
+    job = result_of(full_office, full_office.run_job(7))
+    assert workers_of(job) == [("Detector-B", "passed"), ("Reporter", "passed")]
+    assert full_office.score(full_office.by_name["Detector-B"]) == 0.556
+
+
+def test_when_nobody_can_do_it_the_job_ends_with_the_reason(full_office):
+    pause(full_office, "Detector")
+    pause(full_office, "Detector-B")
+    job = result_of(full_office, full_office.run_job(7))
+    assert (job["status"], job["reason"]) == (
+        "failed",
+        "nobody on the network qualifies for log.detect",
+    )
+
+
+def test_a_worker_that_walks_away_is_replaced(full_office, monkeypatch):
+    """It accepts and never answers. The network closes the contract, and it costs trust."""
+    lazy = full_office.by_name["Detector"]
+    monkeypatch.setattr(config, "ATTEMPT_SECONDS", 1)
+    lazy.take = lambda contract_id: lazy.send("contract.accept", contract_id=contract_id)
+    job = result_of(full_office, full_office.run_job(7))
+    assert workers_of(job)[:2] == [("Detector", "failed"), ("Detector-B", "passed")]
+    assert job["status"] == "done"
+    assert full_office.score(lazy) == 0.231
+
+
+def test_after_three_bad_attempts_the_job_ends(office):
+    class Hopeless(Detector):
+        def work(self, given, is_trial):
+            return super().work(given, is_trial) if is_trial else {"detections": []}
+
+    for number in range(4):
+        profile = Profile(f"Hopeless{number}", f"owner{number}", "", ["log.detect"], ["read:logs"])
+        office.join(Hopeless, profile, with_trials=True)
+    job = result_of(office, office.run_job(7))
+    assert [state for _, state in workers_of(job)] == ["failed"] * 3
+    assert job["reason"] == "3 attempts at log.detect did not work out"
+
+
+def test_all_attempts_get_the_same_log(full_office):
+    """Two workers that compare their logs must not find out which attackers were planted."""
+    full_office.by_name["Detector"].work = lambda given, is_trial: {"detections": []}
+    job_id = full_office.run_job(7)
+    query = "SELECT input_hash FROM contracts WHERE job_id = ? AND capability = 'log.detect'"
+    hashes = [row["input_hash"] for row in full_office.rows(query, job_id)]
+    assert len(hashes) == 2 and len(set(hashes)) == 1
+
+
+def test_only_the_lead_of_a_job_can_act_for_it(full_office):
+    outsider = full_office.join(
+        Agent, Profile("Outsider", "nobody", "", ["log.detect"], ["hire:agents"])
+    )
+    with full_office.network.db.transaction() as conn:
+        job_id = jobs.create(conn, full_office.lead.agent_id, "test", [])
+    question = {"job_id": job_id, "capability": "log.detect", "stake": "normal"}
+    with pytest.raises(Refused, match="wrong_party"):
+        outsider.send("discover", **question)
+    with pytest.raises(Refused, match="wrong_party"):
+        outsider.send("job.finish", job_id=job_id, status="done")
+    full_office.lead.send("discover", **question)
+
+
+def test_one_job_at_a_time(full_office):
+    with full_office.network.db.transaction() as conn:
+        jobs.create(conn, full_office.lead.agent_id, "test", [])
+    with pytest.raises(Refused, match="still running"):
+        full_office.run_job(7)

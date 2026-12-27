@@ -1,0 +1,179 @@
+"""The office: one computer that runs the network's web server and our own agents.
+
+The office is not part of the network. It holds the agents' private keys, which the network
+never sees, carries their messages over HTTP and gives each hired agent its turn.
+"""
+
+import secrets
+import threading
+import time
+from contextlib import suppress
+from pathlib import Path
+
+import httpx
+import uvicorn
+from nacl.signing import SigningKey
+
+from trustmesh import config, control, identity, jobs, llm, logs
+from trustmesh.agents.base import Agent, Profile
+from trustmesh.agents.detector import Detector
+from trustmesh.agents.lead import Lead
+from trustmesh.agents.reporter import Reporter
+from trustmesh.agents.trial_desk import TrialDesk
+from trustmesh.api import create_app
+from trustmesh.db import Database
+from trustmesh.models import Refused
+from trustmesh.network import Network
+
+GOAL = "Find out who attacked our server last night, and write it up."
+
+DETECT, WRITE = ["log.detect"], ["report.write"]
+TRIAL_DESK = Profile("Trial Desk", "trustmesh", "Tests newcomers", ["trial.run"], ["hire:agents"])
+LEAD = Profile("Lead", "northwind", "Runs investigations", ["incident.lead"], ["hire:agents"])
+DETECTOR = Profile("Detector", "pixel-labs", "Finds attackers in logs", DETECT, ["read:logs"])
+REPORTER = Profile("Reporter", "quill-works", "Writes reports", WRITE, ["write:report"])
+DETECTOR_B = Profile("Detector-B", "bluebird", "Finds attackers in logs", DETECT, ["read:logs"])
+REPORTER_B = Profile("Reporter-B", "papermill", "Writes reports", WRITE, ["write:report"])
+ARCHIVIST = Profile("Archivist", "old-records", "Never asked to read our logs", DETECT, [])
+
+
+class Office:
+    """The server, the agents and their keys. Use it in a `with` block."""
+
+    def __init__(self, folder: Path, live: bool = False, port: int = 0) -> None:
+        self.folder = folder
+        self.live = live  # ask a real model, or use the rules
+        self.pace = 0.0  # seconds to wait before each message, so that people can follow a job
+        self.port = port  # 0 means any free port
+        self.admin_token = config.ADMIN_TOKEN or secrets.token_urlsafe(12)
+        self.agents: dict[str, Agent] = {}
+        self.job_thread: threading.Thread | None = None
+        seed_keys = [identity.public_key_of(self._key(seed)) for seed in (TRIAL_DESK, LEAD)]
+        self.network = Network(Database(folder / "trustmesh.db"), seed_keys)
+
+    def __enter__(self) -> "Office":
+        """Open the office: clean up after a crash, start the server, bring in the two seeds."""
+        self._close_unfinished("the server was restarted")
+        self._start_server()
+        self.trial_desk = self.join(TrialDesk, TRIAL_DESK)
+        self.lead = self.join(Lead, LEAD)
+        return self
+
+    def __exit__(self, *_error: object) -> None:
+        """Close the office. A job that is still running ends here, and the log says why."""
+        self._close_unfinished("the server was stopped")
+        if self.job_thread:
+            self.job_thread.join(timeout=5)  # its next message is refused, and that ends it
+        self._stop_server()
+
+    # --- Agents -----------------------------------------------------------------------------
+
+    def join(self, kind: type[Agent], profile: Profile, with_trials: bool = False) -> Agent:
+        """Give an agent a desk here and let it join the network."""
+        agent = kind(profile, self._key(profile), self)
+        self.agents[agent.agent_id] = agent
+        try:
+            agent.register()
+        except Refused as refusal:
+            if refusal.code != "already_registered":
+                raise
+            return agent  # the network remembers it from before a restart
+        if with_trials:
+            for capability in profile.capabilities:
+                self.trial_desk.test(agent.agent_id, capability)
+        return agent
+
+    def bring_in_everybody(self) -> None:
+        """Fill the network with the usual agents. Only two of them have earned trust so far."""
+        self.join(Detector, DETECTOR, with_trials=True)
+        self.join(Reporter, REPORTER, with_trials=True)
+        self.join(Detector, DETECTOR_B)
+        self.join(Reporter, REPORTER_B)
+        self.join(Detector, ARCHIVIST)
+
+    def deliver(self, worker_id: str, contract_id: str) -> None:
+        """Give a hired agent its turn.
+
+        If the network refuses it, there is nothing to do here: the reason is in the log, and
+        the requester will see what became of the contract.
+        """
+        with suppress(Refused):
+            self.agents[worker_id].take(contract_id)
+
+    def hold_trials(self, capability: str) -> bool:
+        """Ask the Trial Desk to test a newcomer. Say whether anybody passed."""
+        return self.trial_desk.hold_trials(capability)
+
+    def post(self, path: str, message: dict) -> dict:
+        """Carry one message to the network over HTTP. A refusal is raised as Refused."""
+        time.sleep(self.pace)
+        reply = self.http.post(path, json=message)
+        answer = reply.json()
+        if reply.is_error:
+            raise Refused(answer["code"], answer["detail"])
+        return answer
+
+    def look(self, path: str, **query: object) -> dict | list:
+        """Read something from the network as its owner, a person with the admin token."""
+        reply = self.http.get(path, params=query, headers={"X-Admin-Token": self.admin_token})
+        reply.raise_for_status()
+        return reply.json()
+
+    # --- Jobs -------------------------------------------------------------------------------
+
+    def start_job(self, seed: int) -> str:
+        """Create a job and let the Lead work on it in the background."""
+        lines, _ = logs.generate(seed)
+        with self.network.db.transaction() as conn:
+            job_id = jobs.create(conn, self.lead.agent_id, GOAL, lines)
+        llm.start_counting()
+        work = (job_id, lines, seed)
+        self.job_thread = threading.Thread(target=self._work, args=work, daemon=True)
+        self.job_thread.start()
+        return job_id
+
+    def run_job(self, seed: int) -> str:
+        """Do a job and wait until it has ended."""
+        job_id = self.start_job(seed)
+        self.job_thread.join()
+        return job_id
+
+    def _work(self, job_id: str, lines: list[str], seed: int) -> None:
+        """Let the Lead do a job, and make sure that the job is closed whatever happens."""
+        problem = "the Lead ended without finishing the job"
+        try:
+            self.lead.run(job_id, GOAL, lines, seed)
+        except (Refused, llm.ModelError) as error:  # a person stopped it, or there is no model
+            problem = str(error)
+        finally:
+            self._close_unfinished(problem)
+
+    def _close_unfinished(self, reason: str) -> None:
+        with self.network.db.transaction() as conn:
+            control.close_unfinished(conn, reason)
+
+    # --- The server and the keys ------------------------------------------------------------
+
+    def _start_server(self) -> None:
+        """Run the real web server in the background. Everything goes over real HTTP."""
+        app = create_app(self.network, self)
+        settings = uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning")
+        self.server = uvicorn.Server(settings)
+        self.server_thread = threading.Thread(target=self.server.run, daemon=True)
+        self.server_thread.start()
+        while not self.server.started:
+            if not self.server_thread.is_alive():
+                raise SystemExit(f"The server could not start. Is port {self.port} in use?")
+            time.sleep(0.01)
+        self.port = self.server.servers[0].sockets[0].getsockname()[1]
+        self.url = f"http://127.0.0.1:{self.port}"
+        self.http = httpx.Client(base_url=self.url, trust_env=False, timeout=30)
+
+    def _stop_server(self) -> None:
+        self.http.close()
+        self.server.should_exit = True
+        self.server_thread.join()
+
+    def _key(self, profile: Profile) -> SigningKey:
+        """Read the private key of an agent. Each key has its own file and never leaves here."""
+        return identity.load_or_create_key(self.folder / "keys" / f"{profile.display_name}.key")

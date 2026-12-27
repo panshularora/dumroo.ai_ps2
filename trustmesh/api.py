@@ -1,0 +1,118 @@
+"""The web API. Each route does one thing: check who is asking, then call the network."""
+
+import secrets
+from pathlib import Path
+from typing import TYPE_CHECKING, Annotated, Literal
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel
+
+from trustmesh import control, views
+from trustmesh.models import Refused
+from trustmesh.network import Network
+
+if TYPE_CHECKING:
+    from trustmesh.office import Office
+
+PAGE = Path(__file__).parent / "static" / "index.html"
+
+
+class JobRequest(BaseModel):
+    """What a person sends to start a job."""
+
+    seed: int = 7
+
+
+def create_app(network: Network, office: "Office") -> FastAPI:
+    """Build the web application around one network."""
+    app = FastAPI(title="TrustMesh")
+
+    def is_owner(x_admin_token: Annotated[str, Header()] = "") -> bool:
+        """Compare in constant time, so that the time taken says nothing about the token."""
+        return secrets.compare_digest(x_admin_token.encode(), office.admin_token.encode())
+
+    def owner_only(allowed: Annotated[bool, Depends(is_owner)]) -> None:
+        if not allowed:
+            raise HTTPException(401, "this needs the admin token")
+
+    @app.exception_handler(Refused)
+    def refused(_request: Request, refusal: Refused) -> JSONResponse:
+        return JSONResponse({"code": refusal.code, "detail": refusal.detail}, status_code=403)
+
+    # --- For agents: every message is signed ------------------------------------------------
+
+    @app.post("/agents")
+    def register(message: dict) -> dict:
+        return network.register(message)
+
+    @app.post("/messages")
+    def receive(message: dict) -> dict:
+        return network.receive(message)
+
+    # --- For everybody: nothing secret in here ----------------------------------------------
+
+    @app.get("/")
+    def page() -> FileResponse:
+        return FileResponse(PAGE)
+
+    @app.get("/status")
+    def status() -> dict:
+        with network.db.transaction() as conn:
+            return {
+                "mode": "live" if office.live else "rules",
+                "all_stopped": control.everything_is_stopped(conn),
+                "job": views.latest_job(conn),
+            }
+
+    @app.get("/agents")
+    def list_agents() -> list[dict]:
+        with network.db.transaction() as conn:
+            return views.agents(conn)
+
+    @app.get("/agents/{agent_id}/trust")
+    def why_this_score(agent_id: str) -> dict:
+        with network.db.transaction() as conn:
+            return views.why_this_score(conn, agent_id)
+
+    @app.get("/events")
+    def list_events(for_owner: Annotated[bool, Depends(is_owner)], after: int = 0) -> list[dict]:
+        with network.db.transaction() as conn:
+            return views.events(conn, after, for_owner)
+
+    # --- For the owner: these need the admin token ------------------------------------------
+
+    @app.post("/jobs", dependencies=[Depends(owner_only)])
+    def start_job(request: JobRequest) -> dict:
+        return {"job_id": office.start_job(request.seed)}
+
+    @app.get("/jobs/{job_id}", dependencies=[Depends(owner_only)])
+    def show_job(job_id: str) -> dict:
+        with network.db.transaction() as conn:
+            return views.job(conn, job_id)
+
+    @app.post("/admin/agents/{agent_id}/{action}", dependencies=[Depends(owner_only)])
+    def change_agent(agent_id: str, action: Literal["pause", "resume", "quarantine"]) -> dict:
+        with network.db.transaction() as conn:
+            control.change_agent(conn, agent_id, action)
+        return {"done": action}
+
+    @app.post("/admin/jobs/{job_id}/stop", dependencies=[Depends(owner_only)])
+    def stop_job(job_id: str) -> dict:
+        with network.db.transaction() as conn:
+            control.stop_job(conn, job_id)
+        return {"done": "stop"}
+
+    @app.post("/admin/stop-all", dependencies=[Depends(owner_only)])
+    def stop_all() -> dict:
+        with network.db.transaction() as conn:
+            control.stop_all(conn)
+        return {"done": "stop-all"}
+
+    @app.post("/admin/resume-all", dependencies=[Depends(owner_only)])
+    def resume_all() -> dict:
+        with network.db.transaction() as conn:
+            control.resume_all(conn)
+        return {"done": "resume-all"}
+
+    return app

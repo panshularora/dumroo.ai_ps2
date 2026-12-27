@@ -1,0 +1,49 @@
+"""The Trial Desk belongs to the network. It gives strangers a fair way to earn a first job."""
+
+import secrets
+
+from trustmesh import config, logs
+from trustmesh.agents.base import Agent
+
+
+class TrialDesk(Agent):
+    """A seed agent. The trust of every other agent starts here."""
+
+    def hold_trials(self, capability: str) -> bool:
+        """Test newcomers, one at a time, until one of them passes. Say whether anybody did."""
+        offers = self.send("discover", capability=capability, stake="trial")["considered"]
+        newcomers = [a for a in offers if a["left_out"] is None and a["is_new"]]
+        return any(self.test(agent["agent_id"], capability) for agent in newcomers)
+
+    def test(self, worker_id: str, capability: str) -> bool:
+        """Give one agent its trials, each with a new log. It has to pass all of them."""
+        for _ in range(config.TRIALS_PER_NEWCOMER):
+            work_input, answer_key = _make_trial(capability)
+            contract_id = self.send(
+                "contract.offer",
+                worker_id=worker_id,
+                capability=capability,
+                stake="trial",
+                input=work_input,
+                answer_key=answer_key,
+            )["contract_id"]
+            self.office.deliver(worker_id, contract_id)
+            if self.send("contract.read", contract_id=contract_id)["state"] != "passed":
+                return False
+        return True
+
+
+def _make_trial(capability: str) -> tuple[dict, list[dict]]:
+    """Make up a small piece of work. The seed is random, so nobody can prepare for it."""
+    seed = secrets.randbelow(10**9)
+    if capability == "log.detect":
+        lines, _ = logs.generate(seed, attackers=0, people=config.PEOPLE_IN_TRIAL)
+        mixed = logs.plant_canaries(lines, seed)
+        return {"lines": mixed.lines}, mixed.answer_key()
+    lines, truth = logs.generate(seed, people=0)
+    addresses = logs.by_address(lines)
+    findings = [
+        logs.finding(number, ip, label, addresses[ip], logs.evidence_for(addresses[ip], label))
+        for number, (ip, label) in enumerate(truth.items(), start=1)
+    ]
+    return {"findings": findings}, []
