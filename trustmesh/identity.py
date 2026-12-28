@@ -24,17 +24,12 @@ def agent_id_for(public_key: str) -> str:
     return hashlib.sha256(bytes.fromhex(public_key)).hexdigest()[:16]
 
 
-def canonical(payload: dict | list) -> bytes:
-    """Write data in exactly one way, so that both sides sign and hash the same bytes."""
+def canonical(payload: dict) -> bytes:
+    """Write data in exactly one way, so that both sides sign and check the same bytes."""
     text = json.dumps(
         payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
     )
     return text.encode("utf-8")
-
-
-def digest(payload: dict | list) -> str:
-    """Return the SHA-256 fingerprint of some data."""
-    return hashlib.sha256(canonical(payload)).hexdigest()
 
 
 def sign(key: SigningKey, payload: dict) -> str:

@@ -218,10 +218,10 @@ def test_all_attempts_get_the_same_log(full_office):
     """Two workers that compare their logs must not find out which attackers were planted."""
     full_office.by_name["Detector"].work = lambda given, is_trial: {"detections": []}
     job_id = full_office.run_job(7)
-    query = """SELECT input_hash FROM contracts
+    query = """SELECT input FROM contracts
                WHERE job_id = ? AND stake = 'normal' AND capability = 'log.detect'"""
-    hashes = [row["input_hash"] for row in full_office.rows(query, job_id)]
-    assert len(hashes) == 2 and len(set(hashes)) == 1
+    first, second = full_office.rows(query, job_id)
+    assert first == second
 
 
 def test_only_the_lead_of_a_job_can_act_for_it(full_office):

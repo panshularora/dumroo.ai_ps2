@@ -18,13 +18,11 @@ CREATE TABLE IF NOT EXISTS agents (
     capabilities  TEXT NOT NULL,            -- JSON list
     permissions   TEXT NOT NULL,            -- JSON list, granted by the network
     status        TEXT NOT NULL,            -- active, paused or quarantined
-    is_seed       INTEGER NOT NULL,         -- set from the server's config only
-    created_at    TEXT NOT NULL
+    is_seed       INTEGER NOT NULL          -- set from the server's config only
 );
 CREATE TABLE IF NOT EXISTS nonces (
     agent_id TEXT NOT NULL,
     nonce    TEXT NOT NULL,
-    seen_at  TEXT NOT NULL,
     PRIMARY KEY (agent_id, nonce)           -- the same message can never count twice
 );
 CREATE TABLE IF NOT EXISTS jobs (
@@ -34,9 +32,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     status      TEXT NOT NULL,              -- running, done, failed or stopped
     reason      TEXT NOT NULL DEFAULT '',
     source      TEXT NOT NULL,              -- JSON list of log lines, only for the owner
-    result      TEXT,                       -- JSON: the findings and the report
-    created_at  TEXT NOT NULL,
-    finished_at TEXT
+    result      TEXT                        -- JSON: the findings and the report
 );
 CREATE TABLE IF NOT EXISTS contracts (
     contract_id   TEXT PRIMARY KEY,
@@ -46,15 +42,12 @@ CREATE TABLE IF NOT EXISTS contracts (
     capability    TEXT NOT NULL,
     stake         TEXT NOT NULL,            -- trial or normal
     input         TEXT NOT NULL,            -- JSON, what the worker sees
-    input_hash    TEXT NOT NULL,
     answer_key    TEXT NOT NULL,            -- JSON, the canaries: never shown to the worker
     state         TEXT NOT NULL,
     output        TEXT,                     -- JSON
     check_results TEXT NOT NULL DEFAULT '[]',
     offered_at    TEXT NOT NULL,
-    accepted_at   TEXT,
-    submitted_at  TEXT,
-    settled_at    TEXT
+    accepted_at   TEXT
 );
 CREATE TABLE IF NOT EXISTS evidence (
     evidence_id  INTEGER PRIMARY KEY,
@@ -72,7 +65,6 @@ CREATE TABLE IF NOT EXISTS reviews (
     contract_id TEXT PRIMARY KEY REFERENCES contracts,  -- one review for each contract
     reviewer_id TEXT NOT NULL REFERENCES agents,
     stars       INTEGER NOT NULL,
-    comment     TEXT NOT NULL,
     created_at  TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS receipts (
@@ -132,14 +124,11 @@ class Database:
             conn.close()
 
 
-def insert(conn: sqlite3.Connection, table: str, **values: object) -> int:
-    """Add one row and return its number. Table and column names come from our code only."""
+def insert(conn: sqlite3.Connection, table: str, **values: object) -> None:
+    """Add one row. Table and column names come from our code only."""
     columns = ", ".join(values)
     marks = ", ".join("?" * len(values))
-    cursor = conn.execute(
-        f"INSERT INTO {table} ({columns}) VALUES ({marks})", tuple(values.values())
-    )
-    return cursor.lastrowid
+    conn.execute(f"INSERT INTO {table} ({columns}) VALUES ({marks})", tuple(values.values()))
 
 
 def log_event(

@@ -4,7 +4,8 @@ Every address, label and line that a worker hands in is compared with the input,
 a report has to appear in its finding. What a worker leaves out can only be caught by the canaries.
 Whether a sentence makes sense is not checked: "it is harmless" passes.
 
-To add a check, write a function like the others and add it to the row in WORK.
+To add a check, write a function like the others and add it to the row in WORK. All checks are
+called in the same way, so each one gets the input, the work and the canaries, needed or not.
 """
 
 import re

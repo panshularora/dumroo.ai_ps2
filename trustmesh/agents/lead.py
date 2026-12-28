@@ -114,10 +114,10 @@ class Lead(Agent):
             self.office.deliver(worker_id, contract_id)
             contract = self._wait_for(contract_id)
             if contract["state"] == "passed":
-                self._review(contract_id, 5, "All checks passed.")
+                self.send("contract.review", contract_id=contract_id, stars=5)
                 return contract["output"]
             if contract["state"] == "failed":
-                self._review(contract_id, 1, "The work did not pass its checks.")
+                self.send("contract.review", contract_id=contract_id, stars=1)
         raise JobFailed(f"{config.MAX_ATTEMPTS} attempts at {capability} did not work out")
 
     def _find(self, job_id: str, capability: str, tried: list[str]) -> str:
@@ -142,6 +142,3 @@ class Lead(Agent):
             if contract["state"] in ("passed", "failed", "cancelled"):
                 return contract
             time.sleep(0.2)
-
-    def _review(self, contract_id: str, stars: int, comment: str) -> None:
-        self.send("contract.review", contract_id=contract_id, stars=stars, comment=comment)

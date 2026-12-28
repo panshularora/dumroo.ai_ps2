@@ -168,7 +168,7 @@ def test_every_state_can_only_move_forward():
 
 
 def review(agent, contract_id, stars=5):
-    return agent.send("contract.review", contract_id=contract_id, stars=stars, comment="")
+    return agent.send("contract.review", contract_id=contract_id, stars=stars)
 
 
 def test_a_review_needs_a_settled_contract(office, offer):

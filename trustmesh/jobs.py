@@ -4,7 +4,6 @@ import json
 import sqlite3
 from uuid import uuid4
 
-from trustmesh import clock
 from trustmesh.db import insert, log_event
 from trustmesh.models import Finish, PlanJob, Refused, Stake, read
 
@@ -22,7 +21,6 @@ def create(conn: sqlite3.Connection, lead_id: str, goal: str, lines: list[str]) 
         goal=goal,
         status="running",
         source=json.dumps(lines),
-        created_at=clock.now(),
     )
     log_event(conn, "job", f"A person started a job: {goal}", job_id=job_id, agent_id=lead_id)
     return job_id
@@ -73,8 +71,8 @@ def close(
 ) -> None:
     """End a job. Every way a job can end comes through here."""
     conn.execute(
-        "UPDATE jobs SET status = ?, reason = ?, result = ?, finished_at = ? WHERE job_id = ?",
-        (status, reason, json.dumps(result), clock.now(), job_id),
+        "UPDATE jobs SET status = ?, reason = ?, result = ? WHERE job_id = ?",
+        (status, reason, json.dumps(result), job_id),
     )
     message = "The job is done." if status == "done" else f"The job {status}."
     message += f" Reason: {reason}." if reason else ""

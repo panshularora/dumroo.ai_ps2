@@ -24,7 +24,6 @@ def add_agent(conn, name, *, owner=None, seed=False):
         permissions="[]",
         status="active",
         is_seed=seed,
-        created_at=clock.now(),
     )
 
 
@@ -41,7 +40,6 @@ def settle(conn, requester, worker, *, passed=True, times=1, stars=None, work=WO
             capability=work,
             stake="trial",
             input="{}",
-            input_hash="",
             answer_key="[]",
             state="passed" if passed else "failed",
             offered_at=clock.now(),
@@ -58,7 +56,6 @@ def settle(conn, requester, worker, *, passed=True, times=1, stars=None, work=WO
                 contract_id=contract_id,
                 reviewer_id=requester,
                 stars=stars,
-                comment="",
                 created_at=clock.now(),
             )
 

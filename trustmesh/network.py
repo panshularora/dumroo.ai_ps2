@@ -72,7 +72,6 @@ class Network:
                     permissions=json.dumps(_granted(form)),
                     status="active",
                     is_seed=form.public_key in self.seed_keys,
-                    created_at=clock.now(),
                 )
             except sqlite3.IntegrityError as error:
                 raise Refused("already_registered", "this key is already registered") from error
@@ -116,13 +115,7 @@ class Network:
         if not _is_fresh(envelope.ts):
             raise Refused("stale", "the message is too old, or its clock is wrong")
         try:
-            insert(
-                conn,
-                "nonces",
-                agent_id=envelope.agent_id,
-                nonce=envelope.nonce,
-                seen_at=clock.now(),
-            )
+            insert(conn, "nonces", agent_id=envelope.agent_id, nonce=envelope.nonce)
         except sqlite3.IntegrityError as error:
             raise Refused("replayed", "this exact message was already used") from error
 

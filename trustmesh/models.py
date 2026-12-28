@@ -121,7 +121,6 @@ class Review(Strict):
 
     contract_id: Text
     stars: Annotated[int, Field(ge=1, le=5)]
-    comment: Text
 
 
 # --- The work itself ------------------------------------------------------------------------

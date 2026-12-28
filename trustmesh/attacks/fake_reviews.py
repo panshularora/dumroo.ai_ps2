@@ -40,7 +40,7 @@ class Fan(Detector):
         """Give somebody real contracts, which they pass, and the best review for each one."""
         for _ in range(times):
             contract_id = give_small_job(self, worker_id, "log.detect")
-            self.send("contract.review", contract_id=contract_id, stars=5, comment="Wonderful!")
+            self.send("contract.review", contract_id=contract_id, stars=5)
 
 
 def run() -> Outcome:
@@ -80,8 +80,7 @@ def _new_fan(office: Office, name: str, trials: int) -> Fan:
 
 def _reviews_without_work(office: Office, mallory: Mallory, fans: list[Fan]) -> Try:
     codes = Counter(
-        refusal_of(fan.send, "contract.review", contract_id=str(uuid4()), stars=5, comment="Super!")
-        for fan in fans
+        refusal_of(fan.send, "contract.review", contract_id=str(uuid4()), stars=5) for fan in fans
     )
     answers = ", ".join(f"{times} x {code or 'accepted'}" for code, times in codes.items())
     return Try(

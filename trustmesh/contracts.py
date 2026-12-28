@@ -8,7 +8,7 @@ import sqlite3
 from dataclasses import asdict
 from uuid import uuid4
 
-from trustmesh import checks, clock, config, discovery, identity, jobs, trust
+from trustmesh import checks, clock, config, discovery, jobs, trust
 from trustmesh.db import insert, log_event
 from trustmesh.models import Offer, OnContract, Refused, Review, Submission, read
 
@@ -54,7 +54,6 @@ def offer(conn: sqlite3.Connection, requester: sqlite3.Row, body: dict) -> dict:
         capability=wanted.capability,
         stake=wanted.stake,
         input=json.dumps(wanted.input),
-        input_hash=identity.digest(wanted.input),
         answer_key=json.dumps(canaries),
         state="offered",
         offered_at=clock.now(),
@@ -91,7 +90,7 @@ def submit(conn: sqlite3.Connection, worker: sqlite3.Row, body: dict) -> dict:
     contract = _load(conn, submission.contract_id)
     _require_worker(contract, worker)
     output = json.dumps(submission.output)
-    contract = _move(conn, contract, "submitted", submitted_at=clock.now(), output=output)
+    contract = _move(conn, contract, "submitted", output=output)
     results = checks.run_checks(
         contract["capability"],
         json.loads(contract["input"]),
@@ -127,7 +126,6 @@ def review(conn: sqlite3.Connection, reviewer: sqlite3.Row, body: dict) -> dict:
             contract_id=opinion.contract_id,
             reviewer_id=reviewer["agent_id"],
             stars=opinion.stars,
-            comment=opinion.comment,
             created_at=clock.now(),
         )
     except sqlite3.IntegrityError as error:
@@ -145,7 +143,7 @@ def cancel_open(conn: sqlite3.Connection, where: str, *values: str) -> None:
     """Cancel the open contracts of a stopped agent or job. Being stopped never costs trust."""
     for contract in _open_contracts(conn, where, *values):
         worker = _worker_name(conn, contract)
-        _move(conn, contract, "cancelled", settled_at=clock.now())
+        _move(conn, contract, "cancelled")
         _log(conn, contract, "cancelled", f"The open contract of {worker} was cancelled.")
 
 
@@ -164,7 +162,7 @@ def close_late(conn: sqlite3.Connection) -> None:
             _settle(conn, contract, [asdict(checks.CheckResult("on_time", False, reason))])
         else:  # it never agreed to anything, so it loses nothing
             worker = _worker_name(conn, contract)
-            _move(conn, contract, "cancelled", settled_at=clock.now())
+            _move(conn, contract, "cancelled")
             _log(conn, contract, "cancelled", f"{worker} did not answer the offer in time.")
 
 
@@ -177,7 +175,6 @@ def _settle(conn: sqlite3.Connection, contract: sqlite3.Row, results: list[dict]
         conn,
         contract,
         "failed" if failed else "passed",
-        settled_at=clock.now(),
         check_results=json.dumps(results),
     )
     if failed:
