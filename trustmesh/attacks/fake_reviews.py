@@ -14,6 +14,7 @@ from trustmesh.attacks.outcome import (
     Table,
     Try,
     clean_office,
+    failed_checks,
     first_choice,
     refusal_of,
     trust_of,
@@ -79,6 +80,7 @@ def _new_fan(office: Office, name: str, trials: int) -> Fan:
 
 
 def _reviews_without_work(office: Office, mallory: Mallory, fans: list[Fan]) -> Try:
+    before = trust_of(office, mallory)
     codes = Counter(
         refusal_of(fan.send, "contract.review", contract_id=str(uuid4()), stars=5) for fan in fans
     )
@@ -87,10 +89,12 @@ def _reviews_without_work(office: Office, mallory: Mallory, fans: list[Fan]) -> 
         f"{len(fans)} new accounts write 5-star reviews for work that never happened.",
         f"{answers}. Mallory stays at {trust_of(office, mallory):.3f}.",
         got_through=None in codes,
+        trust=[before, trust_of(office, mallory)],
     )
 
 
 def _praise_from_empty_accounts(office: Office, mallory: Mallory, fans: list[Fan]) -> Try:
+    before = trust_of(office, mallory)
     for fan in fans:
         fan.praise(mallory.agent_id, config.PRAISE_FROM_EMPTY)
     why = office.look(f"/agents/{mallory.agent_id}/trust")["log.detect"]
@@ -101,6 +105,7 @@ def _praise_from_empty_accounts(office: Office, mallory: Mallory, fans: list[Fan
         f"{why['good']:g}. Mallory is at {why['score']:.3f}: accounts that nobody trusts have "
         "no trust to give.",
         got_through=why["score"] > 0,
+        trust=[before, trust_of(office, mallory)],
     )
 
 
@@ -147,6 +152,7 @@ def _praise_from_sleepers(table: Table) -> Try:
         "no trial herself.",
         response,
         got_through=bool(over_the_bar),
+        trust=[0.0, float((over_the_bar or table.rows[-1:])[0][2])],
     )
 
 
@@ -165,6 +171,7 @@ def _a_little_help() -> Try:
         f"Her trials give her {alone:.3f}, and {choice_before} is the first choice. The praise "
         f"lifts her to {helped:.3f}. Detector has {honest:.3f}, so {choice_after} is hired first.",
         got_through=choice_after == "Mallory",
+        trust=[alone, helped],
     )
 
 
@@ -186,6 +193,7 @@ def _praise_in_a_circle(table: Table) -> Try:
         "them praise her.",
         f"Mallory is at {score}. The sleeper alone gives her {alone}.",
         got_through=score > alone,
+        trust=[float(alone), float(score)],
     )
 
 
@@ -214,6 +222,8 @@ def _use_the_trust(outcome: Outcome) -> None:
                 who_did_it(job),
                 got_through=("Mallory", "passed")
                 in [(contract["worker_name"], contract["state"]) for contract in job["contracts"]],
+                trust=[bought, after_job],
+                failed=failed_checks(job["contracts"][0]),
             )
         )
         outcome.reputation += [

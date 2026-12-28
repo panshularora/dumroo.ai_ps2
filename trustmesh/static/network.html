@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrustMesh: the live network</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/site.css">
+<script type="importmap">
+{"imports": {"three": "/static/vendor/three.module.min.js", "three/addons/": "/static/vendor/"}}
+</script>
+<script type="module" src="/static/js/network.js"></script>
+</head>
+<body class="live">
+<canvas id="world" aria-label="The five agents around the network, in 3D"></canvas>
+<div id="tags" aria-hidden="true"></div>
+
+<header>
+  <a class="logo" href="/"><img src="/static/icon.svg" alt="">TrustMesh</a>
+  <nav aria-label="What to look at">
+    <button type="button" data-mode="job">A real job</button>
+    <button type="button" data-mode="trust">Trust</button>
+    <button type="button" data-mode="attacks">Attacks</button>
+  </nav>
+  <div>
+    <button type="button" id="diary" class="link">Diary</button>
+    <button type="button" id="unlock" hidden>Unlock the buttons</button>
+    <button type="button" id="stop" class="danger">Stop everything</button>
+  </div>
+</header>
+
+<main>
+  <div id="text" aria-live="polite"></div>
+  <div id="controls"></div>
+</main>
+<aside id="side" aria-label="More about it" hidden></aside>
+<p id="lost" role="alert" hidden>The server does not answer. Start it again in the terminal.</p>
+<p id="toast" role="status"></p>
+<p id="hint">Drag to turn, scroll to zoom, click on an agent to get to know it.</p>
+
+<dialog id="token">
+  <form method="dialog">
+    <h2>The buttons are locked</h2>
+    <p>Anybody may watch, but only the owner may start and stop agents. The admin token is the password
+      for that. It is the last part of the link that the start command prints in the terminal, after
+      <b>token=</b>.</p>
+    <input type="password" aria-label="Admin token" placeholder="Paste the token here" autocomplete="off">
+    <div class="choices">
+      <button class="main">Unlock</button>
+      <button type="button" class="link" onclick="this.closest('dialog').close()">Just watch</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

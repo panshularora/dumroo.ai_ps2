@@ -32,7 +32,7 @@ def run() -> Outcome:
         echo = office.join(Detector, ECHO, with_trials=True)
         before = {agent: trust_of(office, agent) for agent in (echo, detector)}
 
-        outcome.tries.append(_same_name(office))
+        outcome.tries.append(_same_name(office, before[echo]))
 
         # Echo has copied a real message in which Detector hands in its work.
         genuine = next(m for m in overheard if m.get("action") == "contract.submit")
@@ -41,17 +41,22 @@ def run() -> Outcome:
         claim = {"agent_id": detector.agent_id, "action": "contract.submit", "body": lie}
         outcome.attempt(
             office,
+            echo,
             "It writes a message with Detector's ID and signs it with its own key.",
             identity.seal(echo.key, claim),
         )
-        outcome.attempt(office, "It copies a real message of Detector and sends it again.", genuine)
+        outcome.attempt(
+            office, echo, "It copies a real message of Detector and sends it again.", genuine
+        )
         outcome.attempt(
             office,
+            echo,
             "It changes the work inside the copied message, and gives it a new one-time number.",
             {**genuine, "body": lie, "nonce": str(uuid4())},
         )
         outcome.attempt(
             office,
+            echo,
             "It signs as Detector again, now with a throwaway key that nobody has registered.",
             identity.seal(SigningKey.generate(), claim),
         )
@@ -82,7 +87,7 @@ def _listen_in(office: Office) -> list[dict]:
     return overheard
 
 
-def _same_name(office: Office) -> Try:
+def _same_name(office: Office, trust: float) -> Try:
     """Register a copy of Detector's whole profile, with another key."""
     twin = Detector(DETECTOR, SigningKey.generate(), office)
     twin.register()
@@ -97,6 +102,7 @@ def _same_name(office: Office) -> Try:
         f"The name clash is {'flagged' if flagged else 'NOT flagged'}. "
         f"Discovery leaves it out: it {left_out}.",
         got_through=answer["choice"]["agent_id"] == twin.agent_id,
+        trust=[trust, trust],  # a new name is free, but it does not bring any trust with it
     )
 
 

@@ -22,7 +22,14 @@ def create(conn: sqlite3.Connection, lead_id: str, goal: str, lines: list[str]) 
         status="running",
         source=json.dumps(lines),
     )
-    log_event(conn, "job", f"A person started a job: {goal}", job_id=job_id, agent_id=lead_id)
+    log_event(
+        conn,
+        "job",
+        f"A person started a job: {goal}",
+        job_id=job_id,
+        agent_id=lead_id,
+        details={"status": "running"},
+    )
     return job_id
 
 
@@ -76,4 +83,4 @@ def close(
     )
     message = "The job is done." if status == "done" else f"The job {status}."
     message += f" Reason: {reason}." if reason else ""
-    log_event(conn, "job", message, job_id=job_id)
+    log_event(conn, "job", message, job_id=job_id, details={"status": status})

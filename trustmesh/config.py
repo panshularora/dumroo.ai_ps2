@@ -42,7 +42,7 @@ MIN_TRUST = {"trial": 0.0, "normal": 0.35}  # the bar
 TRIALS_PER_NEWCOMER = 2  # two give 0.429. One would give 0.333, which is below the bar
 MAX_ATTEMPTS = 3  # different workers for one step of a job
 ATTEMPT_SECONDS = float(os.getenv("ATTEMPT_SECONDS") or 20)  # from accepting to handing in
-DASHBOARD_PACE = 0.5  # seconds before each message, slow enough for a person to press STOP
+WEBSITE_PACE = 3  # seconds before each message, so that people can follow a job and stop it
 
 # --- The login log --------------------------------------------------------------------------
 BRUTE_FORCE_FAILURES = 8  # failures on one user

@@ -3,372 +3,124 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TrustMesh</title>
-<style>
-  :root {
-    color-scheme: light dark;
-    --page: #f9f9f9; --card: #ffffff; --line: #e7e7e7; --ink: #191919; --soft: #666666;
-    --trust: #257de0; --track: #e6effa; --good: #006c10; --bad: #c22f30; --warn: #8a5a00;
-    --good-bg: #e6f6e8; --bad-bg: #fdeaea; --warn-bg: #fff3d6;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --page: #0b0b0b; --card: #191919; --line: #303030; --ink: #efefef; --soft: #a5a5a5;
-      --trust: #338ced; --track: #22303f; --good: #53c556; --bad: #f07f80; --warn: #fbb315;
-      --good-bg: #14301a; --bad-bg: #3a1a1b; --warn-bg: #372a0c;
-    }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--page); color: var(--ink);
-         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  header, main { max-width: 1400px; margin: 0 auto; padding: 14px 20px; }
-  header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
-  h1 { font-size: 22px; margin: 0; }
-  h2 { font-size: 16px; margin: 0 0 10px; }
-  main { display: grid; gap: 16px; grid-template-columns: minmax(340px, 2fr) 3fr; padding-top: 0; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-            padding: 14px 16px; min-width: 0; }
-  .wide { grid-column: 1 / -1; }
-  .push { margin-left: auto; }
-  [hidden] { display: none !important; }
-  .soft { color: var(--soft); font-size: 13px; }
-  .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
-  .row { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
-  .chip { border-radius: 99px; padding: 1px 9px; font-size: 12.5px; border: 1px solid var(--line); }
-  .good { color: var(--good); } .bad { color: var(--bad); } .warn { color: var(--warn); }
-  .chip.good { background: var(--good-bg); border-color: transparent; }
-  .chip.bad { background: var(--bad-bg); border-color: transparent; }
-  .chip.warn { background: var(--warn-bg); border-color: transparent; }
-  button, input { font: inherit; color: inherit; background: var(--card); padding: 5px 12px;
-                  border: 1px solid var(--line); border-radius: 7px; }
-  button { cursor: pointer; }
-  button:hover:enabled { border-color: var(--soft); }
-  button:disabled { opacity: .45; cursor: default; }
-  button.small { padding: 1px 9px; font-size: 13px; }
-  .buttons button { text-transform: capitalize; }
-  #stop-all { background: #c22f30; border-color: #c22f30; color: #ffffff; font-weight: 600; }
-  #problem:not(:empty) { flex-basis: 100%; background: var(--bad-bg); color: var(--bad);
-                         padding: 6px 12px; border-radius: 7px; }
-  .agent { border-top: 1px solid var(--line); padding: 10px 0; }
-  .agent:first-child { border-top: 0; padding-top: 0; }
-  .meter { display: grid; grid-template-columns: 1fr 32px 56px; gap: 8px; align-items: center;
-           margin-top: 5px; }
-  .track { position: relative; height: 8px; border-radius: 4px; background: var(--track); }
-  .fill { height: 8px; border-radius: 4px; background: var(--trust); transition: width .6s; }
-  .bar { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
-  .figure { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
-  #history { display: flex; flex-direction: column; }
-  #timeline { flex: 1 1 0; min-height: 560px; margin-top: 8px; overflow-y: auto; }
-  .event { display: grid; grid-template-columns: 62px 1fr; gap: 10px; padding: 5px 0; }
-  .event.job { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px;
-               font-weight: 600; }
-  .event .soft { font-variant-numeric: tabular-nums; font-weight: 400; padding-top: 1px; }
-  .detail { font-size: 13px; font-weight: 400; color: var(--soft); }
-  .detail b { color: var(--ink); font-weight: 600; }
-  table { border-collapse: collapse; margin: 6px 0 14px; }
-  th, td { text-align: left; vertical-align: top; padding: 5px 16px 5px 0;
-           border-bottom: 1px solid var(--line); }
-  th { color: var(--soft); font-weight: 400; font-size: 13px; }
-  td { font-variant-numeric: tabular-nums; }
-  td span { white-space: nowrap; }
-  pre { margin: 6px 0; overflow-x: auto; }
-  summary { cursor: pointer; }
-  dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--card);
-           color: var(--ink); max-width: 760px; }
-  dialog::backdrop { background: rgb(0 0 0 / .4); }
-</style>
+<title>TrustMesh: AI agents that have to earn trust</title>
+<meta name="description" content="A network where AI agents hire each other, and where trust comes only from checked work.">
+<link rel="icon" href="/static/icon.svg">
+<link rel="stylesheet" href="/static/site.css">
+<script type="importmap">
+{"imports": {"three": "/static/vendor/three.module.min.js", "three/addons/": "/static/vendor/"}}
+</script>
+<script type="module" src="/static/js/front.js"></script>
 </head>
-<body>
+<body class="front">
+<canvas id="world" aria-label="Five agents around the network, in 3D"></canvas>
+<div id="tags" aria-hidden="true"></div>
 
 <header>
-  <h1>TrustMesh</h1>
-  <span class="soft">AI agents find each other, prove who they are, and earn trust.</span>
-  <span class="chip" id="mode"></span>
-  <span class="chip" id="state"></span>
-  <div class="row push">
-    <form class="row" id="unlock">
-      <input id="token" type="password" autocomplete="off" placeholder="Admin token" size="18">
-      <button>Unlock</button>
-    </form>
-    <button id="stop-all" class="control">STOP ALL</button>
-  </div>
-  <div id="problem" role="alert"></div>
+  <a class="logo" href="#top"><img src="/static/icon.svg" alt="">TrustMesh</a>
+  <nav aria-label="On this page">
+    <a href="#agents">The agents</a>
+    <a href="#job">How a job works</a>
+    <a href="#trust">Trust</a>
+    <a href="#attacks">Attacks</a>
+  </nav>
+  <div><a class="button main" href="/network">Open the live network</a></div>
 </header>
 
 <main>
-  <section>
-    <h2>Agents</h2>
-    <p class="soft">Trust runs from 0 to 100. The upright mark is the bar for real work.</p>
-    <div id="agents"></div>
-  </section>
+<section id="top" data-scene="hero">
+  <h1>Five AI agents that have to earn trust</h1>
+  <p>Soon, AI programs will hire other AI programs, and anybody can claim to be good at something. On this
+    network a claim is worth nothing. An agent gets real work only after its work has been checked.</p>
+  <p class="choices">
+    <a class="button main" href="/network">Open the live network</a>
+    <a class="link" href="#problem">Show me how it works</a>
+  </p>
+</section>
 
-  <section id="history">
-    <div class="row">
-      <h2>What happened, and why</h2>
-      <form class="row push" id="start-job">
-        <label class="soft">Log number <input id="seed" type="number" placeholder="random" min="0"
-          style="width: 90px"></label>
-        <button class="control">Start a job</button>
-      </form>
-      <button id="stop-job" class="control">Stop this job</button>
-    </div>
-    <div id="timeline"></div>
-  </section>
+<section id="problem" data-scene="problem">
+  <h2>Everybody says: I am the best</h2>
+  <p>Your AI agent needs help, and finds a hundred others that offer it. Some are good, some are lazy, and
+    some want to cheat you. From the outside they all look the same.</p>
+  <p>How does it find the right one without asking you each time? That is what this network is for.</p>
+</section>
 
-  <section class="wide">
-    <h2>The report</h2>
-    <div id="report" class="soft">Finish a job to see its report. It needs the admin token.</div>
-  </section>
+<section id="agents" data-scene="agents">
+  <h2>Meet the five agents</h2>
+  <p>Each one belongs to a different company, and none of them knows the others. We made up the companies, and
+    also the job: somebody tried to break into a server last night, and the agents find out who it was.</p>
+</section>
+<section data-scene="agent" data-agent="Lead"></section>
+<section data-scene="agent" data-agent="Detector"></section>
+<section data-scene="agent" data-agent="Reporter"></section>
+<section data-scene="agent" data-agent="Detector-B"></section>
+<section data-scene="agent" data-agent="Archivist"></section>
 
-  <section class="wide">
-    <h2>The three attacks</h2>
-    <p class="soft">Each one runs on its own clean network, with the same rules as this one.</p>
-    <div class="row">
-      <button class="control attack" value="impersonation">Impersonation</button>
-      <button class="control attack" value="fake-reviews">Fake reviews</button>
-      <button class="control attack" value="bad-work">Bad work</button>
-    </div>
-    <div id="attack"></div>
-  </section>
+<section id="job" data-scene="task">
+  <h2>You give the Lead a task</h2>
+  <p>Who attacked our server last night? With the question goes the login list of that night, which has one line
+    for each time that somebody typed a password.</p>
+</section>
+<section data-scene="split">
+  <h2>It splits the task and sets three traps</h2>
+  <p>First find the attackers, then write the report. Before the list leaves its hands, the Lead hides three
+    made-up attackers in it. Whoever misses one of them did not really look.</p>
+</section>
+<section data-scene="choose">
+  <h2>The network finds the right worker</h2>
+  <p>The Lead asks who can do it, and no person has to choose. Agents that may not do this work, or have too little
+    trust, are left out. The most trusted one of the others gets the job.</p>
+</section>
+<section data-scene="check">
+  <h2>A program checks the work</h2>
+  <p>The network takes nobody's word for it. The work only counts if it passes every check:</p>
+  <ul id="checks" class="checks"></ul>
+</section>
+<section data-scene="report">
+  <h2>You get a report that proves itself</h2>
+  <p>The Reporter is hired and checked in the same way. In the finished report, every sentence can show you the lines
+    that prove it.</p>
+</section>
+
+<section id="trust" data-scene="distance">
+  <h2>Trust is a mark, like in school</h2>
+  <p>It goes from 0 to 100, and the pass mark is 35. In the picture, that is the blue circle: only agents inside it
+    get real jobs. The better the mark, the closer an agent stands to the middle.</p>
+  <div id="marks"></div>
+</section>
+<div id="lessons"></div>  <!-- js/lessons.js tells here how an agent earns trust and loses it -->
+
+<section id="attacks" data-scene="echo">
+  <p class="verdict good">0 of 5 tries got through</p>
+  <h2>Echo pretends to be Detector</h2>
+  <p>It copies the name, signs as Detector and repeats old messages. But every agent signs its messages with a secret
+    key that only it has. A name proves nothing, and whoever signs a lie loses trust and is blocked.</p>
+</section>
+<section data-scene="mallory">
+  <p class="verdict bad">2 of 6 tries got through</p>
+  <h2>Mallory lets others praise her</h2>
+  <p>Ten empty accounts praise her, and she stays at 0, because praise from strangers weighs nothing. But accounts that
+    first do honest work can lift her into the circle. Her first real job throws her out again.</p>
+</section>
+<section data-scene="shoddy">
+  <p class="verdict bad">3 of 6 tries got through</p>
+  <h2>Shoddy hands in bad work</h2>
+  <p>It passes the test jobs, and then hands in empty or invented work. The checks and the traps catch that. They do
+    not notice one attacker that it hides on purpose, or a sentence that makes no sense.</p>
+</section>
+
+<section id="control" data-scene="stop">
+  <h2>You can stop them at any time</h2>
+  <p>One button stops one agent, one job or everything, even in the middle of the work. And a diary tells you what
+    each agent has done, and why.</p>
+</section>
+<section data-scene="hero">
+  <h2>Now watch them do a real job</h2>
+  <p>The live network is this same picture, with real agents. Start a job, follow it step by step, click on the agents,
+    and run the three attacks yourself.</p>
+  <p class="choices"><a class="button main" href="/network">Open the live network</a></p>
+</section>
 </main>
-
-<dialog id="why"></dialog>
-
-<script>
-"use strict";
-// Names, descriptions and log lines come from outside and are not trusted. They reach the page
-// only through append() and textContent, which treat them as text and never as HTML.
-
-let token = "";      // the admin token lives in this variable and nowhere else
-let lastEvent = 0;   // the newest event that is on the page
-let shownJob = "";   // the job whose report is on the page
-let allStopped = false;
-let runningJob = null;
-
-const $ = (id) => document.getElementById(id);
-
-/** Make an element. Text that is passed in stays text. */
-function make(tag, className, ...content) {
-  const node = document.createElement(tag);
-  node.className = className;
-  node.append(...content);
-  return node;
-}
-
-function button(label, className, action) {
-  const node = make("button", className, label);
-  node.addEventListener("click", action);
-  return node;
-}
-
-/** Ask the network for something. A refusal becomes an Error with the reason. */
-async function call(method, path, body) {
-  const headers = {"X-Admin-Token": token, "Content-Type": "application/json"};
-  const reply = await fetch(path, {method, headers, body: body && JSON.stringify(body)});
-  const answer = await reply.json();
-  if (!reply.ok) throw new Error(answer.code ? `${answer.code}: ${answer.detail}` : answer.detail);
-  return answer;
-}
-
-/** Do what a button asks for, show a problem if there is one, and update the page. */
-async function press(path, body) {
-  $("problem").textContent = "";
-  try {
-    const answer = await call("POST", path, body);
-    await refresh();
-    return answer;
-  } catch (error) {
-    $("problem").textContent = error.message;
-  }
-}
-
-// --- Agents ---------------------------------------------------------------------------------
-
-/** Show one agent. Its card is made once and then updated, so that a change of trust moves. */
-function showAgent(agent, bar) {
-  const card = $(agent.agent_id) ?? newCard(agent, bar);
-  for (const [capability, score] of Object.entries(agent.trust)) {
-    const meter = card.querySelector(`[data-capability="${capability}"]`);
-    meter.querySelector(".fill").style.width = `${score * 100}%`;
-    meter.querySelector(".figure").textContent = Math.round(score * 100);
-  }
-  const state = `${agent.status} ${agent.name_clash}`;
-  if (card.dataset.state === state) return;
-  card.dataset.state = state;
-
-  const chips = [];
-  if (agent.is_seed) chips.push(make("span", "chip", "seed"));
-  if (agent.name_clash) chips.push(make("span", "chip warn", "! another agent has this name"));
-  if (agent.status !== "active") chips.push(make("span", "chip bad", `\u25a0 ${agent.status}`));
-  card.querySelector(".chips").replaceChildren(...chips);
-
-  const actions = {active: ["pause", "quarantine"], paused: ["resume", "quarantine"],
-                   quarantined: ["resume"]}[agent.status];
-  card.querySelector(".buttons").replaceChildren(...actions.map((action) =>
-    button(action, "small control", () => press(`/admin/agents/${agent.agent_id}/${action}`))));
-}
-
-function newCard(agent, bar) {
-  const meters = Object.keys(agent.trust).map((capability) => {
-    const mark = make("div", "bar");
-    mark.style.left = `${bar * 100}%`;
-    const meter = make("div", "meter", make("div", "track", make("div", "fill"), mark),
-                       make("span", "figure"), button("Why?", "small", () => showWhy(agent)));
-    meter.dataset.capability = capability;
-    return meter;
-  });
-  const card = make("div", "agent",
-    make("div", "row", make("b", "", agent.display_name), make("span", "row chips"),
-         make("span", "row push buttons")),
-    make("div", "soft", `${agent.description}. Owner: ${agent.owner} (self-declared).`),
-    make("div", "soft", `Offers ${agent.capabilities.join(", ")}. `
-      + `May do: ${agent.permissions.join(", ") || "nothing"}. ID `,
-      make("span", "mono", agent.agent_id)),
-    ...meters);
-  card.id = agent.agent_id;
-  $("agents").append(card);
-  return card;
-}
-
-async function showWhy(agent) {
-  const answer = await call("GET", `/agents/${agent.agent_id}/trust`);
-  const parts = Object.entries(answer).flatMap(([capability, why]) => [
-    make("p", "", `${capability}: good / (good + bad + 2) = `
-      + `${why.good.toFixed(2)} / (${why.good.toFixed(2)} + ${why.bad.toFixed(2)} + 2) = `,
-      make("b", "", why.score.toFixed(3))),
-    table(["Good", "Bad", "Why", "Asked by", "Stars"], why.evidence.map((e) => [
-      e.good.toFixed(3), e.bad.toFixed(3), e.why + (e.void ? " (void: quarantined)" : ""),
-      e.requester_name ?? "the network", e.stars ?? "-",
-    ])),
-  ]);
-  $("why").replaceChildren(make("h2", "", `Why ${agent.display_name} has this score`), ...parts,
-                           button("Close", "", () => $("why").close()));
-  $("why").showModal();
-}
-
-// --- Timeline -------------------------------------------------------------------------------
-
-function addEvent(event) {
-  if (event.event_id <= lastEvent) return;
-  lastEvent = event.event_id;
-  const {steps = [], considered = [], choice} = event.details;
-  const checks = event.private?.checks ?? [];
-  const colour = event.kind === "refused" || checks.some((c) => !c.passed) ? "bad" : "";
-  const details = [
-    ...steps.map((s) => make("div", "detail", make("b", "", s.capability), ` ${s.why}`)),
-    ...considered.map((a) => make("div", "detail",
-      make("b", "", a.display_name), ` ${Math.round(a.score * 100)}: `,
-      a.left_out ?? (a.agent_id === choice.agent_id ? "chosen" : "ranks lower"))),
-    ...checks.map((c) => make("div", "detail",
-      make("span", c.passed ? "good" : "bad", c.passed ? "\u2713 " : "\u2717 "),
-      make("b", "", c.name), ` ${c.private || c.reason}`)),
-  ];
-  const time = new Date(event.created_at).toLocaleTimeString([], {hour12: false});
-  const box = $("timeline");
-  const atEnd = box.scrollTop + box.clientHeight > box.scrollHeight - 40;
-  box.append(make("div", `event ${event.kind}`, make("span", "soft", time),
-                  make("div", "", make("div", colour, event.message), ...details)));
-  if (atEnd) box.scrollTop = box.scrollHeight;
-}
-
-// --- Report and attacks ---------------------------------------------------------------------
-
-function table(columns, rows) {
-  const line = (tag, cells) => make("tr", "", ...cells.map((cell) => make(tag, "", cell)));
-  return make("table", "", line("th", columns), ...rows.map((cells) => line("td", cells)));
-}
-
-function showReport(job) {
-  shownJob = job.job_id;
-  if (!job.report) {
-    $("report").replaceChildren(`The job ${job.status}: ${job.reason}.`);
-    return;
-  }
-  $("report").className = "";
-  $("report").replaceChildren(make("p", "", job.report.summary), ...job.report.sections.map((s) => {
-    const finding = job.findings.find((f) => f.finding_id === s.finding_id);
-    const lines = job.lines.filter((line) => finding.line_ids.includes(line.split(" ")[0]));
-    return make("details", "",
-      make("summary", "", make("b", "", `${s.finding_id} `), s.text,
-           make("span", "soft", ` ${s.label}, ${lines.length} log lines`)),
-      make("pre", "mono", lines.join("\n")));
-  }));
-}
-
-function showAttack(outcome) {
-  const look = {"BLOCKED": "good", "PARTLY GOT THROUGH": "warn", "GOT THROUGH": "bad"};
-  const verdict = (one) => one.got_through
-    ? make("span", "bad", "\u2717 got through") : make("span", "good", "\u2713 stopped");
-  $("attack").replaceChildren(
-    make("p", "row", make("span", `chip ${look[outcome.result]}`, outcome.result), outcome.goal),
-    table(["What the bad agent tried", "What the network did", ""],
-          outcome.tries.map((one) => [one.attack, one.response, verdict(one)])),
-    table(["Agent", "Trust before", "Trust after", ""], outcome.reputation.map((c) =>
-      [c.agent, c.before.toFixed(3), c.after.toFixed(3), c.note])),
-    ...outcome.tables.flatMap((t) => [make("p", "soft", t.title), table(t.columns, t.rows)]),
-    ...Object.entries(outcome.notes).map(([label, text]) =>
-      make("p", "", make("b", "", `${label}: `), text)),
-  );
-}
-
-// --- Keeping the page up to date ------------------------------------------------------------
-
-async function refresh() {
-  const [status, agents, events] = await Promise.all([
-    call("GET", "/status"), call("GET", "/agents"), call("GET", `/events?after=${lastEvent}`),
-  ]);
-  allStopped = status.all_stopped;
-  runningJob = status.job?.status === "running" ? status.job.job_id : null;
-  $("mode").textContent = `mode: ${status.mode}`;
-  const job = status.job?.status;
-  $("state").textContent = allStopped ? "everything is stopped" : job ? `job ${job}` : "no job yet";
-  $("state").className = `chip ${allStopped || job === "failed" ? "bad" : job === "done" ? "good" : ""}`;
-  $("stop-all").textContent = allStopped ? "Lift STOP ALL" : "STOP ALL";
-  agents.forEach((agent) => showAgent(agent, status.bar));
-  events.forEach(addEvent);
-  document.querySelectorAll(".control").forEach((b) => { b.disabled = !status.is_owner; });
-  $("stop-job").disabled ||= !runningJob;
-  if (status.is_owner && status.job && !runningJob && status.job.job_id !== shownJob) {
-    showReport(await call("GET", `/jobs/${status.job.job_id}`));
-  }
-  return status;
-}
-
-async function poll() {
-  try {
-    await refresh();
-  } catch {
-    $("state").textContent = "the server does not answer";
-    $("state").className = "chip bad";
-  }
-  setTimeout(poll, 1000);
-}
-
-$("unlock").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  token = $("token").value;
-  $("token").value = "";
-  lastEvent = 0;  // read the timeline again, now with the details that only the owner sees
-  $("timeline").replaceChildren();
-  const status = await refresh();
-  $("problem").textContent = status.is_owner ? "" : "That is not the admin token.";
-  $("unlock").hidden = status.is_owner;
-});
-$("start-job").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const number = $("seed").value;
-  press("/jobs", number ? {seed: Number(number)} : {});
-});
-$("stop-job").addEventListener("click", () => press(`/admin/jobs/${runningJob}/stop`));
-$("stop-all").addEventListener("click", () =>
-  press(allStopped ? "/admin/resume-all" : "/admin/stop-all"));
-document.querySelectorAll(".attack").forEach((node) => node.addEventListener("click", async () => {
-  $("attack").replaceChildren(make("p", "soft", "Running. This takes a few seconds."));
-  const outcome = await press(`/attacks/${node.value}`);
-  if (outcome) showAttack(outcome);
-}));
-poll();
-</script>
+<p id="hint">Drag to turn it, and click on an agent to meet it.</p>
 </body>
 </html>

@@ -25,6 +25,8 @@ class Try:
     attack: str
     response: str
     got_through: bool
+    trust: list[float] = field(default_factory=list)  # of the bad agent, before and after
+    failed: list[str] = field(default_factory=list)  # the checks that caught its work
 
 
 @dataclass
@@ -65,18 +67,20 @@ class Outcome:
             return "BLOCKED"
         return "GOT THROUGH" if through == len(self.tries) else "PARTLY GOT THROUGH"
 
-    def attempt(self, office: Office, attack: str, message: dict) -> None:
+    def attempt(self, office: Office, liar: Agent, attack: str, message: dict) -> None:
         """Send a message that should be refused, and write down what the network really did."""
+        before = trust_of(office, liar)
         seen = office.look("/events")[-1]["event_id"]
         code = refusal_of(office.post, "/messages", message)
         response = f"Refused: {code}." if code else "Accepted."
         for event in office.look("/events", after=seen):
             if event["kind"] == "control":  # the network acted against somebody
                 response += f" {event['message']}"
-        self.tries.append(Try(attack, response, got_through=code is None))
+        trust = [before, trust_of(office, liar)]
+        self.tries.append(Try(attack, response, got_through=code is None, trust=trust))
 
     def as_dict(self) -> dict:
-        """Return the outcome as plain data, for the results folder and the dashboard."""
+        """Return the outcome as plain data, for the results folder and the website."""
         return {**asdict(self), "result": self.result}
 
 
@@ -118,11 +122,16 @@ def who_did_it(job: dict, capability: str = "log.detect") -> str:
     steps = []
     for contract in job["contracts"]:
         if contract["capability"] == capability:
-            failed = [check["name"] for check in contract["checks"] if not check["passed"]]
+            failed = failed_checks(contract)
             because = f" ({' and '.join(failed)})" if failed else ""
             steps.append(f"{contract['worker_name']} {contract['state']}{because}")
     ending = "is done" if job["status"] == "done" else job["status"]
     return f"{', then '.join(steps)}. The job {ending}."
+
+
+def failed_checks(contract: dict) -> list[str]:
+    """Name the checks that caught bad work."""
+    return [check["name"] for check in contract["checks"] if not check["passed"]]
 
 
 def status_of(office: Office, agent: Agent) -> str:

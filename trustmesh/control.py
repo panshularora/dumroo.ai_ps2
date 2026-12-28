@@ -44,19 +44,19 @@ def fail_job(conn: sqlite3.Connection, job_id: str, reason: str) -> None:
 def stop_all(conn: sqlite3.Connection) -> None:
     """Stop every agent and every job at once."""
     _set_stop_all(conn, "on")
-    log_event(conn, "control", "A person pressed STOP ALL. No agent can act until it is lifted.")
+    log_event(conn, "control", "A person stopped everything. No agent can act now.")
     contracts.cancel_open(conn, "TRUE")
-    _end_jobs(conn, "stopped", "a person pressed STOP ALL", "TRUE")
+    _end_jobs(conn, "stopped", "a person stopped everything", "TRUE")
 
 
 def resume_all(conn: sqlite3.Connection) -> None:
-    """Lift STOP ALL. Agents that were paused or quarantined one by one stay that way."""
+    """Let everybody work again. Agents that were stopped one by one stay that way."""
     _set_stop_all(conn, "off")
-    log_event(conn, "control", "A person lifted STOP ALL. Stopped jobs do not start again.")
+    log_event(conn, "control", "A person let everybody work again. Stopped jobs do not go on.")
 
 
 def everything_is_stopped(conn: sqlite3.Connection) -> bool:
-    """Say whether STOP ALL is on."""
+    """Say whether a person has stopped all agents at once."""
     row = conn.execute("SELECT value FROM settings WHERE name = 'stop_all'").fetchone()
     return row is not None and row["value"] == "on"
 

@@ -1,21 +1,24 @@
 """The web API. Each route does one thing: check who is asking, then call the network."""
 
+import mimetypes
 import secrets
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from trustmesh import config, control, views
+from trustmesh import config, control, identity, receipts, views
 from trustmesh.models import Refused
 from trustmesh.network import Network
 
 if TYPE_CHECKING:
     from trustmesh.office import Office
 
-PAGE = Path(__file__).parent / "static" / "index.html"
+STATIC = Path(__file__).parent / "static"
+mimetypes.add_type("text/javascript", ".js")  # some Windows computers say text/plain
 
 
 class JobRequest(BaseModel):
@@ -28,9 +31,19 @@ class JobRequest(BaseModel):
     seed: int = Field(default_factory=lambda: secrets.randbelow(10**18))
 
 
+class FreshFiles(StaticFiles):
+    """Let the browser ask each time, so that a changed file shows after a simple reload."""
+
+    def file_response(self, *args: object, **kwargs: object) -> Response:
+        """Send the file, and say that the browser may not reuse an old copy unasked."""
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def create_app(network: Network, office: "Office") -> FastAPI:
     """Build the web application around one network."""
-    app = FastAPI(title="TrustMesh")
+    app = FastAPI(title="TrustMesh", redoc_url=None)  # /docs already lists every route
 
     def is_owner(x_admin_token: Annotated[str, Header()] = "") -> bool:
         """Compare in constant time, so that the time taken says nothing about the token."""
@@ -56,9 +69,15 @@ def create_app(network: Network, office: "Office") -> FastAPI:
 
     # --- For everybody: nothing secret in here ----------------------------------------------
 
+    app.mount("/static", FreshFiles(directory=STATIC))
+
     @app.get("/")
-    def page() -> FileResponse:
-        return FileResponse(PAGE)
+    def front_page() -> FileResponse:
+        return FileResponse(STATIC / "index.html")
+
+    @app.get("/network")
+    def network_page() -> FileResponse:
+        return FileResponse(STATIC / "network.html")
 
     @app.get("/status")
     def status(for_owner: Annotated[bool, Depends(is_owner)]) -> dict:
@@ -66,7 +85,14 @@ def create_app(network: Network, office: "Office") -> FastAPI:
             return {
                 "mode": "live" if office.live else "rules",
                 "is_owner": for_owner,  # tells the page whether its token is right
-                "bar": config.MIN_TRUST["normal"],
+                "rules": {
+                    "bar": config.MIN_TRUST["normal"],
+                    "prior": config.PRIOR,
+                    "repeat": config.REPEAT_DECAY,
+                    "failure": config.FAILURE_WEIGHT,
+                    "tests": config.TRIALS_PER_NEWCOMER,
+                    "seconds": config.ATTEMPT_SECONDS,
+                },
                 "all_stopped": control.everything_is_stopped(conn),
                 "job": views.latest_job(conn),
             }
@@ -88,6 +114,11 @@ def create_app(network: Network, office: "Office") -> FastAPI:
     ) -> list[dict]:
         with network.db.transaction() as conn:
             return views.events(conn, after, for_owner)
+
+    @app.get("/receipts")
+    def check_receipts() -> dict:
+        with network.db.transaction() as conn:
+            return receipts.check_all(conn, identity.public_key_of(network.key))
 
     # --- For the owner: these need the admin token ------------------------------------------
 

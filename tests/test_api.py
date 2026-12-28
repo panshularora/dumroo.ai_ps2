@@ -1,5 +1,6 @@
 """The real web server: who may see what, and who may press the buttons."""
 
+import json
 import re
 from pathlib import Path
 
@@ -89,7 +90,7 @@ def test_the_buttons_work(finished, owner, visitor):
     assert visitor.get("/status").json()["all_stopped"] is False
 
 
-def test_an_attack_from_the_dashboard_does_not_touch_this_network(owner, visitor):
+def test_an_attack_from_the_website_does_not_touch_this_network(owner, visitor):
     before = visitor.get("/agents").text
     assert owner.post("/attacks/impersonation").json()["result"] == "BLOCKED"
     assert visitor.get("/agents").text == before
@@ -129,7 +130,52 @@ def test_a_job_without_a_number_gets_a_log_that_nobody_can_guess():
     assert api.JobRequest(seed=7).seed == 7
 
 
-def test_the_page_never_puts_text_from_agents_in_as_html(visitor):
-    assert visitor.get("/").status_code == 200
-    source = Path(api.PAGE).read_text(encoding="utf-8")
-    assert not re.search(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(", source)
+def test_anybody_can_check_the_receipts(visitor):
+    answer = visitor.get("/receipts").json()
+    assert answer["count"] > 0 and answer["problem"] is None
+
+
+def test_both_pages_find_every_file_that_they_need(visitor):
+    """Nothing comes from another server, so the site also works without the internet."""
+    waiting, seen = ["/", "/network"], set()
+    while waiting:
+        path = waiting.pop()
+        seen.add(path)
+        reply = visitor.get(path)
+        assert reply.status_code == 200, path
+        if path.endswith(".js"):  # a browser refuses to run a module that has another type
+            assert reply.headers["content-type"].startswith("text/javascript")
+        if path.startswith("/static/vendor/"):
+            continue
+        assert not re.search(r"""["'(]https?://(?!www\.w3\.org)""", reply.text), path
+        files = set(re.findall(r"""["'(](/static/[\w./-]+\.\w+)""", reply.text))
+        files |= {f"/static/js/{name}" for name in re.findall(r'from "\./(.+?)"', reply.text)}
+        waiting += files - seen
+    assert {"/static/js/front.js", "/static/js/network.js", "/static/site.css"} <= seen
+
+
+def test_the_site_never_puts_text_from_agents_in_as_html():
+    dangerous = r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\("
+    for page in [*api.STATIC.glob("*.html"), *api.STATIC.glob("js/*.js")]:
+        assert not re.search(dangerous, page.read_text(encoding="utf-8")), page.name
+
+
+def test_the_front_page_says_what_the_attacks_really_did():
+    """These three numbers are written in the page, so they have to fit the stored results."""
+    page = (api.STATIC / "index.html").read_text(encoding="utf-8")
+    measured = []
+    for name in ["impersonation", "fake-reviews", "bad-work"]:
+        tries = json.loads(Path(f"results/{name}.json").read_text(encoding="utf-8"))["tries"]
+        measured.append(f"{sum(one['got_through'] for one in tries)} of {len(tries)}")
+    assert re.findall(r"(\d+ of \d+) tries got through", page) == measured
+
+
+def test_the_site_has_plain_words_for_every_check_and_every_right(owner):
+    words = (api.STATIC / "js" / "words.js").read_text(encoding="utf-8")
+    events = owner.get("/events").json()
+    names = {check["name"] for e in events for check in e.get("private", {}).get("checks", [])}
+    rights = {right for agent in owner.get("/agents").json() for right in agent["permissions"]}
+    assert names and rights
+    for word in names | rights:
+        is_known = re.search(rf"""["']?{word}["']?: \"""", words)
+        assert is_known, f"static/js/words.js does not say in plain words what {word} means"

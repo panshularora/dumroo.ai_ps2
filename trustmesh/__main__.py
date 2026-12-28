@@ -3,6 +3,7 @@
 import argparse
 import sys
 import time
+import webbrowser
 from pathlib import Path
 
 from trustmesh import config, demo, receipts
@@ -23,7 +24,7 @@ def main() -> None:
     command = commands.add_parser("attack", help="run one of the three attacks, or all of them")
     command.add_argument("name", choices=[*ATTACKS, "all"])
 
-    command = commands.add_parser("serve", help="open the dashboard")
+    command = commands.add_parser("serve", help="open the website")
     command.add_argument("--live", action="store_true", help="use a language model")
     command.add_argument("--port", type=int, default=8000)
 
@@ -55,14 +56,18 @@ def attack(name: str) -> None:
 
 
 def serve(live: bool, port: int) -> None:
-    """Run the network with its dashboard until somebody presses Ctrl+C."""
+    """Run the network with its website until somebody presses Ctrl+C."""
     with Office(config.ROOT / "data" / "serve", live=live, port=port) as office:
         office.bring_in_everybody()
-        office.pace = config.DASHBOARD_PACE
-        print(f"Dashboard:    {office.url}")
-        print(f"Admin token:  {office.admin_token}")
-        print(f"Mode:         {'live' if live else 'rules'}")
-        print("Press Ctrl+C to stop.")
+        office.pace = config.WEBSITE_PACE
+        link = f"{office.url}/#token={office.admin_token}"
+        print("\nTrustMesh is running, and the website opens by itself. If not, open this link:\n")
+        print(f"  {link}\n")
+        print("The part after token= is the admin token, a password that unlocks the buttons.")
+        print("Anybody may watch, but only you can start and stop agents.")
+        print(f"Mode: {'live, with an AI model' if live else 'rules, no AI model'}.")
+        print("To stop the server, press Ctrl+C in this window.")
+        webbrowser.open(link)
         try:
             while True:
                 time.sleep(1)
@@ -76,13 +81,11 @@ def verify(folder: Path) -> None:
     if not database.exists():
         raise SystemExit(f"There is no network in {folder}. Run the demo first.")
     with Database(database).transaction() as conn:
-        problem = receipts.first_problem(conn, public_key.read_text(encoding="utf-8"))
-        count = conn.execute("SELECT COUNT(*) FROM receipts").fetchone()[0]
-        fingerprint = receipts.last_fingerprint(conn)
-    if problem:
-        raise SystemExit(f"PROBLEM: {problem}")
-    print(f"{count} receipts checked. All are signed, none is missing, and the database fits them.")
-    print(f"Fingerprint of the newest one: {fingerprint}")
+        found = receipts.check_all(conn, public_key.read_text(encoding="utf-8"))
+    if found["problem"]:
+        raise SystemExit(f"PROBLEM: {found['problem']}")
+    print(f"{found['count']} receipts checked. All are signed, none is missing, and the database")
+    print(f"fits them. Fingerprint of the newest one: {found['fingerprint']}")
 
 
 if __name__ == "__main__":

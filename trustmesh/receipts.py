@@ -51,6 +51,15 @@ def last_fingerprint(conn: sqlite3.Connection) -> str:
     return _fingerprint(newest["body"]) if newest else ""
 
 
+def check_all(conn: sqlite3.Connection, public_key: str) -> dict:
+    """Compare the database with its receipts, and say what came out."""
+    return {
+        "count": conn.execute("SELECT COUNT(*) FROM receipts").fetchone()[0],
+        "problem": first_problem(conn, public_key),
+        "fingerprint": last_fingerprint(conn),
+    }
+
+
 def first_problem(conn: sqlite3.Connection, public_key: str) -> str | None:
     """Go through all receipts in order. Describe the first thing that is wrong, or return None."""
     previous, signed = "", set()

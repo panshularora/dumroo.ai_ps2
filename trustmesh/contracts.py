@@ -132,7 +132,7 @@ def review(conn: sqlite3.Connection, reviewer: sqlite3.Row, body: dict) -> dict:
         raise Refused("already_reviewed", "one contract gets one review") from error
     worker = _worker_name(conn, contract)
     message = f"{reviewer['display_name']} gave {worker} {opinion.stars} of 5 stars."
-    _log(conn, contract, "review", message)
+    _log(conn, contract, "review", message, stars=opinion.stars)
     return {"counts": contract["state"] == "passed"}
 
 
@@ -185,7 +185,16 @@ def _settle(conn: sqlite3.Connection, contract: sqlite3.Row, results: list[dict]
         trust.record_pass(conn, contract, outcome)
     after = trust.score_of(conn, worker_id, capability)
     message = f"{_worker_name(conn, contract)} {outcome}. Trust {before:.3f} -> {after:.3f}."
-    _log(conn, contract, "settled", message, private={"checks": results})
+    _log(
+        conn,
+        contract,
+        "settled",
+        message,
+        private={"checks": results},
+        passed=not failed,
+        before=before,
+        after=after,
+    )
     return contract
 
 
@@ -261,14 +270,21 @@ def _log(
     kind: str,
     message: str,
     private: dict | None = None,
+    **facts: object,
 ) -> None:
-    """Log an event, and say which contract, job and worker it is about."""
+    """Log an event, and say which contract, job and agents it is about."""
     log_event(
         conn,
         kind,
         message,
         job_id=contract["job_id"],
         agent_id=contract["worker_id"],
-        details={"contract_id": contract["contract_id"], "capability": contract["capability"]},
+        details={
+            "contract_id": contract["contract_id"],
+            "requester_id": contract["requester_id"],
+            "capability": contract["capability"],
+            "stake": contract["stake"],
+            **facts,
+        },
         private=private,
     )

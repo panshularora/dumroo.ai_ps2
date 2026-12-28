@@ -47,7 +47,7 @@ def test_an_agent_paused_during_its_work_cannot_hand_it_in(full_office):
 def test_stop_all_during_the_work_ends_the_job(full_office):
     press_during_work(full_office, full_office.by_name["Detector"], control.stop_all)
     job = job_after(full_office)
-    assert (job["status"], job["reason"]) == ("stopped", "a person pressed STOP ALL")
+    assert (job["status"], job["reason"]) == ("stopped", "a person stopped everything")
     assert [c["state"] for c in job["contracts"]] == ["cancelled"]
     assert "a person has stopped all agents" in full_office.messages("refused")[0]
 

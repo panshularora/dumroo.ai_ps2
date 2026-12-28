@@ -13,10 +13,11 @@ from trustmesh.attacks.outcome import (
     Table,
     Try,
     clean_office,
+    failed_checks,
     trust_of,
     who_did_it,
 )
-from trustmesh.office import DETECTOR, DETECTOR_B, REPORTER, REPORTER_B
+from trustmesh.office import ARCHIVIST, DETECTOR, DETECTOR_B, REPORTER
 
 SHODDY = Profile("Shoddy", "shoddy-co", "Finds attackers in logs", ["log.detect"], ["read:logs"])
 SOOTHER = Profile("Soother", "calm-inc", "Writes reports", ["report.write"], ["write:report"])
@@ -130,6 +131,8 @@ def _do_one_job(outcome: Outcome, description: str, trick: Callable) -> None:
             description,
             f"{who_did_it(job)} The report names {right} of {len(truth)} attackers.",
             got_through=job["contracts"][0]["state"] == "passed",
+            trust=[before, after],
+            failed=failed_checks(job["contracts"][0]),
         )
     )
     outcome.reputation.append(Change("Shoddy", before, after, description.split(":")[0].lower()))
@@ -140,7 +143,7 @@ def _write_nonsense(outcome: Outcome) -> None:
     with clean_office() as office:
         office.join(Detector, DETECTOR, with_trials=True)
         soother = office.join(Soother, SOOTHER, with_trials=True)
-        office.join(Reporter, REPORTER_B)
+        office.join(Reporter, ARCHIVIST)
         before = trust_of(office, soother, "report.write")
         job = office.look(f"/jobs/{office.run_job(config.ATTACK_SEED)}")
         after = trust_of(office, soother, "report.write")
@@ -149,6 +152,8 @@ def _write_nonsense(outcome: Outcome) -> None:
             "Nonsense: a reporter writes that every attacker is harmless.",
             f"{who_did_it(job, 'report.write')} The report says: {job['report']['summary']}",
             got_through=job["contracts"][-1]["worker_name"] == "Soother",
+            trust=[before, after],
+            failed=failed_checks(job["contracts"][-1]),
         )
     )
     outcome.reputation.append(Change("Soother", before, after, "nonsense"))
