@@ -6,7 +6,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from trustmesh import api
+from trustmesh import api, control, jobs, views
 from trustmesh.office import Office
 
 ADDRESS = re.compile(r"\d+\.\d+\.\d+\.\d+")
@@ -30,7 +30,7 @@ def visitor(finished):
 @pytest.fixture
 def owner(finished):
     token = {"X-Admin-Token": finished.admin_token}
-    with httpx.Client(base_url=finished.url, trust_env=False, headers=token) as client:
+    with httpx.Client(base_url=finished.url, trust_env=False, headers=token, timeout=30) as client:
         yield client
 
 
@@ -94,6 +94,22 @@ def test_an_attack_from_the_dashboard_does_not_touch_this_network(owner, visitor
     assert owner.post("/attacks/impersonation").json()["result"] == "BLOCKED"
     assert visitor.get("/agents").text == before
     assert owner.post("/attacks/unknown").json()["code"] == "not_found"
+
+
+# When the port is taken, uvicorn ends its own thread with SystemExit.
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_starting_the_server_twice_by_accident_does_not_end_the_running_job(finished):
+    """The second one cannot get the port. It must not clean up after a crash that never was."""
+    with finished.network.db.transaction() as conn:
+        job_id = jobs.create(conn, finished.lead.agent_id, "test", [])
+    with (
+        pytest.raises(SystemExit, match="could not start"),
+        Office(finished.folder, port=finished.port),
+    ):
+        pass
+    with finished.network.db.transaction() as conn:
+        assert views.job(conn, job_id)["status"] == "running"
+        control.stop_job(conn, job_id)
 
 
 def test_a_refusal_carries_its_code(visitor):

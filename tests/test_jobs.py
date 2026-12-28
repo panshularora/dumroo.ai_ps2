@@ -12,6 +12,10 @@ from trustmesh.agents.reporter import Reporter
 from trustmesh.models import Refused
 from trustmesh.office import DETECTOR_B, REPORTER
 
+# Seconds for one contract. Not 1: the network's clock counts whole seconds, so an honest agent
+# could then get almost no time at all.
+LITTLE_TIME = 2
+
 
 def result_of(office, job_id):
     with office.network.db.transaction() as conn:
@@ -21,6 +25,19 @@ def result_of(office, job_id):
 def pause(office, name):
     with office.network.db.transaction() as conn:
         control.change_agent(conn, office.by_name[name].agent_id, "pause")
+
+
+def pause_when_chosen(office, asker, name):
+    """Press Pause in the short moment between the recommendation and the contract."""
+    send = asker.send
+
+    def send_and_press(action, **body):
+        answer = send(action, **body)
+        if action == "discover" and answer["choice"] and answer["choice"]["display_name"] == name:
+            pause(office, name)
+        return answer
+
+    asker.send = send_and_press
 
 
 def workers_of(job):
@@ -78,6 +95,21 @@ def test_when_the_best_agent_is_paused_a_newcomer_is_tested_and_hired(full_offic
     assert full_office.score(full_office.by_name["Detector-B"]) == 0.556
 
 
+def test_an_agent_that_is_paused_just_before_it_is_hired_is_replaced(full_office):
+    """The network checks it again when the offer comes. The Lead then asks for somebody else."""
+    pause_when_chosen(full_office, full_office.lead, "Detector")
+    job = result_of(full_office, full_office.run_job(7))
+    assert workers_of(job) == [("Detector-B", "passed"), ("Reporter", "passed")]
+
+
+def test_a_newcomer_that_is_paused_just_before_its_trial_is_replaced(full_office):
+    pause(full_office, "Detector")
+    full_office.join(Detector, Profile("Late", "late", "", ["log.detect"], ["read:logs"]))
+    pause_when_chosen(full_office, full_office.trial_desk, "Detector-B")
+    job = result_of(full_office, full_office.run_job(7))
+    assert workers_of(job)[0] == ("Late", "passed")
+
+
 def test_newcomers_are_tested_until_one_of_them_passes(full_office):
     """The first one does bad work, the second one never answers, and the third one is good."""
     pause(full_office, "Detector")
@@ -103,7 +135,7 @@ def test_when_nobody_can_do_it_the_job_ends_with_the_reason(full_office):
 def test_a_worker_that_walks_away_is_replaced(full_office, monkeypatch):
     """It accepts and never answers. The network closes the contract, and it costs trust."""
     lazy = full_office.by_name["Detector"]
-    monkeypatch.setattr(config, "ATTEMPT_SECONDS", 1)
+    monkeypatch.setattr(config, "ATTEMPT_SECONDS", LITTLE_TIME)
     lazy.take = lambda contract_id: lazy.send("contract.accept", contract_id=contract_id)
     job = result_of(full_office, full_office.run_job(7))
     assert workers_of(job)[:2] == [("Detector", "failed"), ("Detector-B", "passed")]
@@ -116,7 +148,7 @@ def test_a_worker_that_crashes_is_replaced(full_office, monkeypatch):
     def crash(given, is_trial):
         raise KeyError("a bug in the agent")
 
-    monkeypatch.setattr(config, "ATTEMPT_SECONDS", 1)
+    monkeypatch.setattr(config, "ATTEMPT_SECONDS", LITTLE_TIME)
     full_office.by_name["Detector"].work = crash
     job = result_of(full_office, full_office.run_job(7))
     assert workers_of(job)[:2] == [("Detector", "failed"), ("Detector-B", "passed")]
@@ -130,11 +162,11 @@ def test_a_worker_that_hangs_is_replaced(full_office, monkeypatch):
     came_back = []
 
     def hang(given, is_trial):
-        let_go.wait(10)
+        let_go.wait(30)
         came_back.append("too late")
         return {"detections": []}
 
-    monkeypatch.setattr(config, "ATTEMPT_SECONDS", 1)
+    monkeypatch.setattr(config, "ATTEMPT_SECONDS", LITTLE_TIME)
     detector.work = hang
     job = result_of(full_office, full_office.run_job(7))
     assert came_back == []  # the job was done without it

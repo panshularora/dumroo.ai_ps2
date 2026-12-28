@@ -56,9 +56,9 @@ class Office:
         )
 
     def __enter__(self) -> "Office":
-        """Open the office: clean up after a crash, start the server, bring in the two seeds."""
+        """Open the office: start the server, clean up after a crash, bring in the two seeds."""
+        self._start_server()  # first: without a free port, another server is still at work here
         self._close_everything("the server was restarted")
-        self._start_server()
         self.trial_desk = self.join(TrialDesk, TRIAL_DESK)
         self.lead = self.join(Lead, LEAD)
         return self

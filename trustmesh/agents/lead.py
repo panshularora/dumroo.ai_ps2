@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from trustmesh import config, llm, logs
 from trustmesh.agents.base import Agent
+from trustmesh.models import Refused
 
 PROMPT = """You lead a team of agents. Split this goal into steps that you can hire others for.
 
@@ -96,15 +97,20 @@ class Lead(Agent):
         for _ in range(config.MAX_ATTEMPTS):
             worker_id = self._find(job_id, capability, tried)
             tried.append(worker_id)
-            contract_id = self.send(
-                "contract.offer",
-                job_id=job_id,
-                worker_id=worker_id,
-                capability=capability,
-                stake="normal",
-                input=work,
-                answer_key=answer_key or [],
-            )["contract_id"]
+            try:
+                contract_id = self.send(
+                    "contract.offer",
+                    job_id=job_id,
+                    worker_id=worker_id,
+                    capability=capability,
+                    stake="normal",
+                    input=work,
+                    answer_key=answer_key or [],
+                )["contract_id"]
+            except Refused as refusal:
+                if refusal.code != "not_qualified":
+                    raise
+                continue  # a person stopped it after it was chosen, so ask for somebody else
             self.office.deliver(worker_id, contract_id)
             contract = self._wait_for(contract_id)
             if contract["state"] == "passed":

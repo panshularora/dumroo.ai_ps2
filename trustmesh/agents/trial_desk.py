@@ -4,6 +4,7 @@ import secrets
 
 from trustmesh import config, logs
 from trustmesh.agents.base import Agent
+from trustmesh.models import Refused
 
 
 class TrialDesk(Agent):
@@ -16,7 +17,7 @@ class TrialDesk(Agent):
             "job_id": job_id,
             "capability": capability,
             "stake": "trial",
-            "exclude": tried,
+            "exclude": tried,  # this very list, so it grows with everybody who fails below
         }
         while newcomer := self.send("discover", **question)["choice"]:
             if self.test(newcomer["agent_id"], capability, job_id):
@@ -27,7 +28,12 @@ class TrialDesk(Agent):
     def test(self, worker_id: str, capability: str, job_id: str | None = None) -> bool:
         """Give one agent its trials, each with a new log. It has to pass all of them."""
         for _ in range(config.TRIALS_PER_NEWCOMER):
-            contract_id = give_small_job(self, worker_id, capability, job_id)
+            try:
+                contract_id = give_small_job(self, worker_id, capability, job_id)
+            except Refused as refusal:
+                if refusal.code != "not_qualified":
+                    raise
+                return False  # a person stopped it after it was chosen
             if self.send("contract.read", contract_id=contract_id)["state"] != "passed":
                 return False
         return True

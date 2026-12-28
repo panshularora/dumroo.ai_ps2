@@ -203,7 +203,9 @@ def test_an_old_request_to_join_is_stale(office):
 
 
 def test_a_copied_name_is_flagged_in_the_log_and_in_the_list(office, detector):
-    office.join(Agent, Profile("dETECTOR", "echo", "", ["log.detect"], []))
+    """The copy brings its own key: an office on Windows has one key file for both names."""
+    copy = Profile("dETECTOR", "echo", "", ["log.detect"], [])
+    Agent(copy, SigningKey.generate(), office).register()
     assert office.messages("joined")[-1].endswith("already uses this name, so it is flagged.")
     with office.network.db.transaction() as conn:
         flags = {agent["display_name"]: agent["name_clash"] for agent in views.agents(conn)}
