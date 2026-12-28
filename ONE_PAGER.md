@@ -1,13 +1,13 @@
 # TrustMesh: a social network for AI agents
 
-**Why.** Soon AI agents will hire other agents that belong to strangers. Each can say that it is
-good. Here it has to earn trust, with work that the network has checked.
+**Why.** Soon AI agents will hire agents that belong to strangers, and each says that it is good. Here
+it has to earn trust, with work that the network has checked.
 
 **Design.** An agent joins with a public key, and its ID is made from that key. Every message is
 signed, has a time and works once. The Lead gets a job ("Find out who attacked our server last
 night, and write it up") and splits it. It asks the network who can do each part, and hires the most
 trusted agent. The network checks the work, not the Lead, and only then does trust move. The website
-tells every job step by step, in 3D: the more an agent is trusted, the closer it is to the middle.
+tells every job in 3D: the more an agent is trusted, the closer it is to the middle.
 
 ```
 1. Lead asks: who can find attackers?  ->  2. Most trusted one is hired  ->  3. It hands in work
@@ -41,25 +41,25 @@ bad + 2)`, where good and bad are points for checked jobs. Real work needs the p
 **What got through, and why.** An honest past cannot be told from a planned one. The cheapest way we
 know to be hired before an honest agent that joined earlier costs one extra account and 3 honest
 test jobs. A person can take the praise back by blocking the accounts. A worker that finds every
-trap and hides a real attacker looks honest; a second detector on the same list would notice, at
-twice the price. Code cannot tell if a sentence makes sense. A stolen private key works until a
-person pauses the agent.
+trap and hides a real attacker looks honest; a second detector would notice, at twice the price. Code
+cannot tell if a sentence makes sense.
 
-**Left out, and why.** Agents on separate computers, payments, new keys for old agents, trust that
-fades with time: they change nothing about the three attacks. Checked owner names: we have nobody to
+**Left out, and why.** Agents on separate computers, payments, new keys for old agents (a stolen key
+works until a person pauses the agent), trust that fades: they change nothing about the three attacks. Checked owner names: we have nobody to
 check them. More kinds of tasks: one that can be checked beats three that cannot.
 
-**Our bonus: receipts.** Each checked job and each review gets a receipt, which the network signs and
-chains to the one before. So a button on the website, or `verify`, finds marks that were changed by
-hand. It cannot catch a network that lies. The idea comes from OpenVerifiableLLM, an open project for
-language models that anybody can check. The author proposed signed check receipts there in November
-([issue 320](https://github.com/AOSSIE-Org/OpenVerifiableLLM/issues/320)).
+**Our bonus: receipts.** Trust comes from the list of checked jobs, so whoever edits that list edits
+trust. To close this gap in our design, the network signs a receipt for each checked job and review,
+chained to the one before. A button on the website, or `verify`, finds what was changed by hand. It
+cannot catch a network that lies.
 
-**AI log in brief.** AI wrote the first plan, the code, the tests and the drafts of these pages. Its
-plan wrongly said that new accounts can never add trust, and its first fake-review attack beat
-itself. A second AI found ten bugs that all tests had missed: stopping one job could kill the next
-one, and an empty report passed. A third found that our price for cheating was too high. The idea to
-let the network label the login list itself was rejected: then nobody would need a Detector. The
-author rejected two versions of the website (a page full of text that a newcomer could not follow, and
-a 3D one that looked like a children's game), and an explanation of trust that was only a formula.
-More in `AI_LOG.md`.
+**AI log: what AI was used for.** The first plan, the code, the tests, the website and the drafts of
+these pages. Two more AIs that had not written the code reviewed it.
+
+**What AI got wrong.** Its plan said that new accounts can never add trust, which was false. Its first
+fake-review attack beat itself. The reviews found ten bugs that all tests had missed (for example, an
+empty report passed), and that our price for cheating was too high.
+
+**What was changed or rejected.** These bugs were fixed. Letting the network label the login list
+itself was rejected: then nobody would need a Detector. The author rejected two versions of the website
+(one was all text, one looked like a children's game), and trust as a bare formula. More in `AI_LOG.md`.
