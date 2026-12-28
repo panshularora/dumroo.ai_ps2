@@ -6,8 +6,17 @@ import time
 
 from trustmesh import config, llm, logs
 from trustmesh.office import GOAL, Office
+from trustmesh.trust import mark
 
 WIDTH = 96
+INTRO = (
+    "A server was attacked last night. The agent called Lead has to find out who did it, and it "
+    "hires two others for that. It hires by trust, which is a mark from 0 to 100, like in school. "
+    f"A stranger has 0, and the pass mark for real work is {mark(config.MIN_TRUST['normal'])}. "
+    "Only work that the network has checked brings trust. For this check, the Lead hides "
+    f"{config.CANARIES} made-up attackers, called canaries, in the log. An agent that misses one "
+    "did not look properly."
+)
 
 
 def run(live: bool, seed: int) -> bool:
@@ -17,7 +26,8 @@ def run(live: bool, seed: int) -> bool:
         shutil.rmtree(folder)
     with Office(folder, live=live) as office:
         mode = f"live, with the model {config.LLM_MODEL}" if live else "rules, no model is used"
-        print(f"TrustMesh demo. Mode: {mode}. Seed: {seed}.")
+        print(f"TrustMesh demo. Mode: {mode}. Log number: {seed}.")
+        print("\n" + textwrap.fill(INTRO, WIDTH))
         office.bring_in_everybody()
         _show_agents(office)
 
@@ -37,13 +47,13 @@ def run(live: bool, seed: int) -> bool:
 
 def _show_agents(office: Office) -> None:
     _title("Who is on the network")
-    print(f"{'NAME':<12}{'OWNER':<14}{'OFFERS':<15}{'MAY DO':<15}TRUST")
+    print(f"{'NAME':<12}{'OWNER':<14}{'SKILL':<24}{'PERMISSION':<14}TRUST")
     for agent in office.look("/agents"):
-        trust = "seed: trusted by the network itself" if agent["is_seed"] else ""
+        trust = "seed: trusted from the start" if agent["is_seed"] else ""
         for score in agent["trust"].values():
-            trust = f"{score:.3f}" + ("" if score else "  new here, no work checked yet")
-        offers, may_do = " ".join(agent["capabilities"]), " ".join(agent["permissions"]) or "-"
-        print(f"{agent['display_name']:<12}{agent['owner']:<14}{offers:<15}{may_do:<15}{trust}")
+            trust = f"{mark(score)}" + ("" if score else "  new here, no work checked yet")
+        skill, permission = " ".join(agent["capabilities"]), " ".join(agent["permissions"]) or "-"
+        print(f"{agent['display_name']:<12}{agent['owner']:<14}{skill:<24}{permission:<14}{trust}")
 
 
 def _follow(office: Office, seen: int) -> None:
@@ -65,10 +75,10 @@ def _show_event(event: dict) -> None:
     for agent in details.get("considered", []):
         verdict = "chosen" if agent == details["choice"] else "ranks lower"
         name, score = agent["display_name"], agent["score"]
-        print(f"      {name:<12}{score:.3f}  {agent['left_out'] or verdict}")
+        print(f"      {name:<12}{mark(score):>3}  {agent['left_out'] or verdict}")
     for check in event["private"].get("checks", []):
-        mark = "ok  " if check["passed"] else "FAIL"
-        print(f"      {mark} {check['name']:<18}{check['private'] or check['reason']}")
+        result = "ok  " if check["passed"] else "FAIL"
+        print(f"      {result} {check['name']:<18}{check['private'] or check['reason']}")
 
 
 def _show_report(job: dict) -> None:

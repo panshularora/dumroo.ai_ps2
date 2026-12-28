@@ -77,6 +77,13 @@ def test_a_new_agent_starts_at_zero(conn):
     assert score(conn) == 0.0
 
 
+@pytest.mark.parametrize(
+    ("score", "mark"), [(0, 0), (1 / 3, 33), (1.5 / 3.5, 43), (0.35, 35), (0.455, 46), (1, 100)]
+)
+def test_people_see_a_mark_from_0_to_100(score, mark):
+    assert trust.mark(score) == mark
+
+
 def test_one_and_two_passed_trials(conn):
     settle(conn, "desk", "worker")
     assert score(conn) == 0.333

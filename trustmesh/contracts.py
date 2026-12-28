@@ -184,7 +184,8 @@ def _settle(conn: sqlite3.Connection, contract: sqlite3.Row, results: list[dict]
         outcome = f"passed all {len(results)} checks"
         trust.record_pass(conn, contract, outcome)
     after = trust.score_of(conn, worker_id, capability)
-    message = f"{_worker_name(conn, contract)} {outcome}. Trust {before:.3f} -> {after:.3f}."
+    moved = f"Trust {trust.mark(before)} -> {trust.mark(after)}."
+    message = f"{_worker_name(conn, contract)} {outcome}. {moved}"
     _log(
         conn,
         contract,

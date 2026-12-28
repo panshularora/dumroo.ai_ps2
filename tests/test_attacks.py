@@ -7,6 +7,7 @@ import pytest
 from trustmesh import config
 from trustmesh.attacks import ATTACKS, outcome
 from trustmesh.attacks.outcome import Outcome, Try
+from trustmesh.trust import mark
 
 
 @pytest.fixture(scope="module", params=ATTACKS)
@@ -28,20 +29,19 @@ def test_the_output_is_plain_text(attack, capsys):
 
 
 def moves(attack):
-    return [(change.agent, change.before, change.after) for change in attack.reputation]
+    return [(one.agent, mark(one.before), mark(one.after)) for one in attack.reputation]
 
 
 def test_what_each_attack_does_to_trust(attack):
     expected = {
-        "impersonation": [("Echo", 0.429, 0.231), ("Detector", 0.429, 0.429)],
+        "impersonation": [("Echo", 43, 23), ("Detector", 43, 43)],
         "fake-reviews": [
-            ("Mallory", 0.0, 0.461),
-            ("Mallory", 0.461, 0.255),
-            ("Mallory", 0.255, 0.0),
-            ("Detector", 0.429, 0.556),
+            ("Mallory", 0, 46),
+            ("Mallory", 46, 25),
+            ("Mallory", 25, 0),
+            ("Detector", 43, 56),
         ],
-        "bad-work": [("Shoddy", 0.429, 0.231)] * 3
-        + [("Shoddy", 0.429, 0.556), ("Soother", 0.429, 0.556)],
+        "bad-work": [("Shoddy", 43, 23)] * 3 + [("Shoddy", 43, 56), ("Soother", 43, 56)],
     }
     assert moves(attack) == expected[attack.attack]
 

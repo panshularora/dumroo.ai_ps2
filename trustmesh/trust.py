@@ -18,6 +18,11 @@ def score(good: float, bad: float) -> float:
     return good / (good + bad + config.PRIOR)
 
 
+def mark(score: float) -> int:
+    """Turn a score into what people see: a mark from 0 to 100, like in school."""
+    return int(score * 100 + 0.5)
+
+
 def review_factor(stars: int | None) -> float:
     """Let a review shade a passed contract a little. It can never create trust by itself."""
     stars = config.DEFAULT_STARS if stars is None else stars

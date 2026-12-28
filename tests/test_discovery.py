@@ -26,7 +26,7 @@ def test_the_most_trusted_agent_is_chosen_and_the_others_get_a_reason(full_offic
     assert choice["display_name"] == "Detector"
     assert reasons == {
         "Detector": None,
-        "Detector-B": "has too little trust (0.000, and the bar is 0.35)",
+        "Detector-B": "has too little trust (0, and the pass mark is 35)",
         "Archivist": "does not hold the permission read:logs",
     }
 

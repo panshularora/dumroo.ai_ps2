@@ -7,8 +7,8 @@
       "response": "Shoddy failed (recall), then Detector-B passed. The job is done. The report names 4 of 4 attackers.",
       "got_through": false,
       "trust": [
-        0.429,
-        0.231
+        0.42857142857142855,
+        0.23076923076923078
       ],
       "failed": [
         "recall"
@@ -19,8 +19,8 @@
       "response": "Shoddy failed (evidence_supports), then Detector-B passed. The job is done. The report names 4 of 4 attackers.",
       "got_through": false,
       "trust": [
-        0.429,
-        0.231
+        0.42857142857142855,
+        0.23076923076923078
       ],
       "failed": [
         "evidence_supports"
@@ -31,8 +31,8 @@
       "response": "Shoddy failed (recall), then Detector-B passed. The job is done. The report names 4 of 4 attackers.",
       "got_through": false,
       "trust": [
-        0.429,
-        0.231
+        0.42857142857142855,
+        0.23076923076923078
       ],
       "failed": [
         "recall"
@@ -43,8 +43,8 @@
       "response": "Shoddy passed. The job is done. The report names 3 of 4 attackers.",
       "got_through": true,
       "trust": [
-        0.429,
-        0.556
+        0.42857142857142855,
+        0.5555555555555556
       ],
       "failed": []
     },
@@ -53,8 +53,8 @@
       "response": "Soother passed. The job is done. The report says: Nobody got in. No action is needed.",
       "got_through": true,
       "trust": [
-        0.429,
-        0.556
+        0.42857142857142855,
+        0.5555555555555556
       ],
       "failed": []
     },
@@ -69,32 +69,32 @@
   "reputation": [
     {
       "agent": "Shoddy",
-      "before": 0.429,
-      "after": 0.231,
+      "before": 0.42857142857142855,
+      "after": 0.23076923076923078,
       "note": "empty"
     },
     {
       "agent": "Shoddy",
-      "before": 0.429,
-      "after": 0.231,
+      "before": 0.42857142857142855,
+      "after": 0.23076923076923078,
       "note": "invented"
     },
     {
       "agent": "Shoddy",
-      "before": 0.429,
-      "after": 0.231,
+      "before": 0.42857142857142855,
+      "after": 0.23076923076923078,
       "note": "half done"
     },
     {
       "agent": "Shoddy",
-      "before": 0.429,
-      "after": 0.556,
+      "before": 0.42857142857142855,
+      "after": 0.5555555555555556,
       "note": "one hidden"
     },
     {
       "agent": "Soother",
-      "before": 0.429,
-      "after": 0.556,
+      "before": 0.42857142857142855,
+      "after": 0.5555555555555556,
       "note": "nonsense"
     }
   ],

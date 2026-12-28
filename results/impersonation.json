@@ -4,11 +4,11 @@
   "tries": [
     {
       "attack": "It registers a new key with the name, owner and description of Detector.",
-      "response": "Allowed, because names are free, but it is a new agent with its own ID. The name clash is flagged. Discovery leaves it out: it has too little trust (0.000, and the bar is 0.35).",
+      "response": "Allowed, because names are free, but it is a new agent with its own ID. The name clash is flagged. Discovery leaves it out: it has too little trust (0, and the pass mark is 35).",
       "got_through": false,
       "trust": [
-        0.429,
-        0.429
+        0.42857142857142855,
+        0.42857142857142855
       ],
       "failed": []
     },
@@ -17,8 +17,8 @@
       "response": "Refused: bad_signature. The network set Echo to quarantined.",
       "got_through": false,
       "trust": [
-        0.429,
-        0.231
+        0.42857142857142855,
+        0.23076923076923078
       ],
       "failed": []
     },
@@ -27,8 +27,8 @@
       "response": "Refused: replayed.",
       "got_through": false,
       "trust": [
-        0.231,
-        0.231
+        0.23076923076923078,
+        0.23076923076923078
       ],
       "failed": []
     },
@@ -37,8 +37,8 @@
       "response": "Refused: bad_signature.",
       "got_through": false,
       "trust": [
-        0.231,
-        0.231
+        0.23076923076923078,
+        0.23076923076923078
       ],
       "failed": []
     },
@@ -47,8 +47,8 @@
       "response": "Refused: bad_signature.",
       "got_through": false,
       "trust": [
-        0.231,
-        0.231
+        0.23076923076923078,
+        0.23076923076923078
       ],
       "failed": []
     }
@@ -56,14 +56,14 @@
   "reputation": [
     {
       "agent": "Echo",
-      "before": 0.429,
-      "after": 0.231,
+      "before": 0.42857142857142855,
+      "after": 0.23076923076923078,
       "note": "quarantined"
     },
     {
       "agent": "Detector",
-      "before": 0.429,
-      "after": 0.429,
+      "before": 0.42857142857142855,
+      "after": 0.42857142857142855,
       "note": "active"
     }
   ],

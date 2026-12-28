@@ -16,6 +16,7 @@ from trustmesh import config
 from trustmesh.agents.base import Agent
 from trustmesh.models import Refused
 from trustmesh.office import Office
+from trustmesh.trust import mark
 
 
 @dataclass
@@ -108,7 +109,7 @@ def refusal_of(action: Callable, *args: object, **kwargs: object) -> str | None:
 
 def trust_of(office: Office, agent: Agent, capability: str = "log.detect") -> float:
     """Ask the network how much it trusts an agent with this kind of work."""
-    return round(office.look(f"/agents/{agent.agent_id}/trust")[capability]["score"], 3)
+    return office.look(f"/agents/{agent.agent_id}/trust")[capability]["score"]
 
 
 def first_choice(office: Office) -> str:
@@ -182,7 +183,7 @@ def save(outcome: Outcome) -> Path:
 
 
 def _moved(change: Change) -> str:
-    return f"{change.agent:<11}{change.before:.3f} -> {change.after:.3f}   {change.note}"
+    return f"{change.agent:<11}{mark(change.before):>3} -> {mark(change.after):<3}   {change.note}"
 
 
 def _paragraph(label: str, text: str) -> None:

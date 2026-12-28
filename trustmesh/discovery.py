@@ -58,7 +58,8 @@ def why_unfit(
         return f"does not hold the permission {permission}"
     score = trust.score_of(conn, agent["agent_id"], capability)
     if score < config.MIN_TRUST[stake]:
-        return f"has too little trust ({score:.3f}, and the bar is {config.MIN_TRUST[stake]})"
+        pass_mark = trust.mark(config.MIN_TRUST[stake])
+        return f"has too little trust ({trust.mark(score)}, and the pass mark is {pass_mark})"
     return None
 
 
@@ -95,4 +96,5 @@ def _sentence(requester: sqlite3.Row, wanted: Discover, result: dict) -> str:
     offered = f"{len(result['considered'])} offer it"
     if choice is None:
         return f"{asked} {offered}, but nobody qualifies."
-    return f"{asked} {offered}. Best choice: {choice['display_name']} ({choice['score']:.3f})."
+    best = f"{choice['display_name']} (trust {trust.mark(choice['score'])})"
+    return f"{asked} {offered}. Best choice: {best}."

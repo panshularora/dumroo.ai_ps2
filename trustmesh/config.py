@@ -38,7 +38,7 @@ REVIEW_SHARE = 0.2
 DEFAULT_STARS = 5  # used when nobody left a review
 
 # --- Hiring ---------------------------------------------------------------------------------
-MIN_TRUST = {"trial": 0.0, "normal": 0.35}  # the bar
+MIN_TRUST = {"trial": 0.0, "normal": 0.35}  # the pass mark: people see it as 35 of 100
 TRIALS_PER_NEWCOMER = 2  # two give 0.429. One would give 0.333, which is below the bar
 MAX_ATTEMPTS = 3  # different workers for one step of a job
 ATTEMPT_SECONDS = float(os.getenv("ATTEMPT_SECONDS") or 20)  # from accepting to handing in

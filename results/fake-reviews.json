@@ -4,7 +4,7 @@
   "tries": [
     {
       "attack": "10 new accounts write 5-star reviews for work that never happened.",
-      "response": "10 x no_settled_contract. Mallory stays at 0.000.",
+      "response": "10 x no_settled_contract. Mallory stays at 0.",
       "got_through": false,
       "trust": [
         0.0,
@@ -13,8 +13,8 @@
       "failed": []
     },
     {
-      "attack": "The same 10 accounts give her 5 real contracts each. She does the work, and they give her five stars.",
-      "response": "50 contracts passed, and all of them together weigh 0. Mallory is at 0.000: accounts that nobody trusts have no trust to give.",
+      "attack": "The same 10 accounts give her 5 small contracts each. She does the work, and they give her five stars.",
+      "response": "50 contracts passed, and all of them together weigh 0. Mallory is at 0: accounts that nobody trusts have no trust to give.",
       "got_through": false,
       "trust": [
         0.0,
@@ -24,7 +24,7 @@
     },
     {
       "attack": "Sleeper accounts first earn trust with honest work, and only then praise her. She does no trial herself.",
-      "response": "3 sleepers with 6 honest trials lift her to 0.390, over the bar of 0.35. With 4 she is hired before Detector.",
+      "response": "3 sleepers with 6 honest trials lift her to 39, over the pass mark of 35. With 4 she is hired before Detector.",
       "got_through": true,
       "trust": [
         0.0,
@@ -34,21 +34,21 @@
     },
     {
       "attack": "She passes her own two trials, like Detector, and one account with a single honest trial praises her once.",
-      "response": "Her trials give her 0.429, and Detector is the first choice. The praise lifts her to 0.455. Detector has 0.429, so Mallory is hired first.",
+      "response": "Her trials give her 43, and Detector is the first choice. The praise lifts her to 45. Detector has 43, so Mallory is hired first.",
       "got_through": true,
       "trust": [
-        0.429,
-        0.455
+        0.42857142857142855,
+        0.45454545454545453
       ],
       "failed": []
     },
     {
       "attack": "One sleeper praises 10 empty accounts, they praise each other, and then all of them praise her.",
-      "response": "Mallory is at 0.176. The sleeper alone gives her 0.176.",
+      "response": "Mallory is at 18. The sleeper alone gives her 18.",
       "got_through": false,
       "trust": [
-        0.176,
-        0.176
+        0.1759025063232927,
+        0.1759025063232927
       ],
       "failed": []
     },
@@ -57,8 +57,8 @@
       "response": "Mallory failed (recall), then Detector passed. The job is done.",
       "got_through": false,
       "trust": [
-        0.461,
-        0.255
+        0.4605659241420831,
+        0.2545757071547421
       ],
       "failed": [
         "recall"
@@ -69,25 +69,25 @@
     {
       "agent": "Mallory",
       "before": 0.0,
-      "after": 0.461,
+      "after": 0.4605659241420831,
       "note": "bought with 4 sleepers"
     },
     {
       "agent": "Mallory",
-      "before": 0.461,
-      "after": 0.255,
+      "before": 0.4605659241420831,
+      "after": 0.2545757071547421,
       "note": "after one real job"
     },
     {
       "agent": "Mallory",
-      "before": 0.255,
+      "before": 0.2545757071547421,
       "after": 0.0,
       "note": "sleepers quarantined"
     },
     {
       "agent": "Detector",
-      "before": 0.429,
-      "after": 0.556,
+      "before": 0.42857142857142855,
+      "after": 0.5555555555555556,
       "note": "the honest detector"
     }
   ],
@@ -97,50 +97,50 @@
       "columns": [
         "SLEEPERS",
         "HONEST TRIALS",
-        "MALLORY",
-        "OVER THE BAR",
+        "MALLORY'S TRUST",
+        "PASSED",
         "FIRST CHOICE"
       ],
       "rows": [
         [
           "1",
           "2",
-          "0.176",
+          "18",
           "no",
           "Detector"
         ],
         [
           "2",
           "4",
-          "0.299",
+          "30",
           "no",
           "Detector"
         ],
         [
           "3",
           "6",
-          "0.390",
+          "39",
           "yes",
           "Detector"
         ],
         [
           "4",
           "8",
-          "0.461",
+          "46",
           "yes",
           "Mallory"
         ],
         [
           "5",
           "10",
-          "0.516",
+          "52",
           "yes",
           "Mallory"
         ],
         [
           "6",
           "12",
-          "0.562",
+          "56",
           "yes",
           "Mallory"
         ]
@@ -149,7 +149,7 @@
   ],
   "notes": {
     "WHY": "Trust that was earned with honest work can be lent to somebody else, at half its value or less. So praise gets through as soon as the accounts behind it have done real work. What stops Mallory is the check on her first real job, and a person can take back everything she bought by quarantining the accounts.",
-    "PRICE": "The cheapest way we know to be hired before an honest agent with two trials: one extra account, and 3 honest trials between the two of them."
+    "PRICE": "The cheapest way we know to be hired before an honest agent that has two trials and joined first: one extra account, and 3 honest trials between the two of them. If Mallory joins first, she needs no extra account, because a tie goes to whoever joined first."
   },
   "result": "PARTLY GOT THROUGH"
 }

@@ -5,6 +5,9 @@ reviewed twice: once by recalculating its numbers, and once by an independent re
 that was not told what the first review had found. This file says what changed and why, and lists
 the milestones. Later reviews of the code found more. That is in [AI_LOG.md](../AI_LOG.md).
 
+Trust is written from 0 to 1 here, as in the code. Everywhere else it is a mark from 0 to 100, so
+0.429 is 43, and the bar of 0.35 is the pass mark 35.
+
 ## 1. What stays
 
 Agents sign every message. A Lead hires a Detector and a Reporter through the network. Code checks
@@ -38,7 +41,7 @@ settled. Every number in the spec's score table was recalculated and is right.
 |---|---|---|
 | 10 | Nothing said what happens on a timeout, a stop in the middle of work, or a crash. | Accepted and late means failed, on the network's clock, also if the agent crashed or hangs. Stopped by a person means cancelled, and costs no trust. Jobs cut off by a crash of the server are closed at the next start. |
 | 11 | "Detector-B becomes available after the failure" would need a person or a script to step in. | If nobody qualifies, the Trial Desk tests a newcomer on the spot. The bar is never lowered. |
-| 12 | In `rules` mode a job takes a fraction of a second. Nobody could press STOP in the middle. | The dashboard runs jobs at a visible pace. |
+| 12 | In `rules` mode a job takes a fraction of a second. Nobody could press STOP in the middle. | The website runs jobs at a visible pace. |
 | 13 | With 3 sleepers, Mallory (0.390) is still ranked below Detector (0.429), so she would not be hired. | The attack uses 4 sleepers for the hiring step, and the table shows whether she would be hired. |
 | 14 | No rule said what counts as BLOCKED or PARTLY. | Every try records whether it got through. None: BLOCKED. Some: PARTLY. All: GOT THROUGH. |
 | 15 | A judge without an API key would never see a model at work. | Real model answers are recorded in `llm_cache/`, and `demo --live` replays them without a key. |
@@ -71,7 +74,7 @@ Each one ends with its tests passing. An independent agent reviews the code afte
 | 2 | Logs, canaries, checks, discovery, contracts | Honest work passes. Empty, invented and half-done work fails for the right reason |
 | 3 | Three agents, `python -m trustmesh demo` | A job finishes, and every hire is explained |
 | 4 | Three attacks | `attack all` prints real values from before and after |
-| 5 | Dashboard and stop controls | A stop in the middle of a job refuses the late answer |
+| 5 | Website and stop controls | A stop in the middle of a job refuses the late answer |
 | 6 | Live mode with a real model | One job with a real model, then the same job from the recording with no key |
 | 7 | Bonus: receipts | `verify` passes, then points at a row that was edited by hand |
 | 8 | README, one-pager, AI log, demo | A fresh copy works from the README alone, and every number matches `results/` |
