@@ -121,6 +121,9 @@ All tests were green when it started. These are its ten main findings, and all o
   settings would have broken the tests.
 - The attacks rounded trust twice, first to three digits and then to a mark. So 0.4545 was shown as
   46 instead of 45.
+- In a narrow window, the button that lets everybody work again was cut off. And a link with a new
+  admin token did nothing if the site was already open in that tab. No test had noticed, only a last
+  look at the author's own screen.
 
 ### The language model
 

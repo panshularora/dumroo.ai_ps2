@@ -30,6 +30,7 @@ function takeTokenFromTheAddress() {
   history.replaceState(null, "", location.pathname);
 }
 takeTokenFromTheAddress();
+addEventListener("hashchange", takeTokenFromTheAddress);  // the link was opened in this same tab
 
 export const token = {
   get: () => sessionStorage.getItem("token") ?? "",

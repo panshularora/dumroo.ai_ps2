@@ -50,11 +50,13 @@ async function readAgents() {
 
 /** Ask for news. The page does this all the time. */
 async function poll() {
+  const wasStopped = status.all_stopped;
   status = await call("/status");
   const news = await call(`/events?after=${events.at(-1)?.event_id ?? 0}`);
   const isFirstTime = events.length === 0;
   events.push(...news);
-  const mayHaveChanged = news.some((event) => ["joined", "control", "settled"].includes(event.kind));
+  const mayHaveChanged = status.all_stopped !== wasStopped
+    || news.some((event) => ["joined", "control", "settled"].includes(event.kind));
   if (isFirstTime || mayHaveChanged) {
     await readAgents();
     if (!player.step) draw();
@@ -166,8 +168,8 @@ async function startAttack(name) {
 
 /** Tell how trust works. The last step is a playground, and one can go there at once. */
 function openLessons(toPlayground) {
-  const lead = [...agents.values()].find((agent) => agent.display_name === "Lead").agent_id;
-  player.load(lessons(stage, status.rules, lead));
+  stage.add("Lead", "Lead", CAST.Lead);  // an actor, because somebody may have stopped the real one
+  player.load(lessons(stage, status.rules, "Lead"));
   player.auto = false;  // everybody reads at their own pace
   if (toPlayground) player.go(player.steps.length - 1);
 }
@@ -215,12 +217,15 @@ function turnOrRest() {
 const isRunning = () => status.job?.status === "running";
 
 function drawIdle() {
-  const last = status.job;
+  const {job: last, all_stopped: stopped} = status;
   return [
     make("h1", "", "Somebody tried to break into our server last night."),
     make("p", "", "These five agents belong to five different companies and do not know each other. Give the "
       + "Lead the job to find out who it was, and watch how it finds agents that it can trust with the work."),
-    button("Start the job", "main", startJob),
+    stopped ? make("p", "said", "Everything is stopped, because a person pressed “Stop everything”. No agent can "
+      + "work now.") : null,
+    stopped ? button("Let everybody work again", "main", () => press("/admin/resume-all"))
+      : button("Start the job", "main", startJob),
     last ? button("Watch the last job again", "link", () => openJob(last.job_id)) : null,
     make("p", "small", "The server and the break-in are made up. The agents, their messages and all checks are real. "
       + (status.mode === "live" ? "An AI model plans, judges and writes. Its answers were recorded."
@@ -292,8 +297,12 @@ function drawControls() {
 function drawButtons() {
   const {all_stopped: stopped, is_owner: isOwner} = status;
   $("stop").textContent = stopped ? "Let everybody work again" : "Stop everything";
-  $("stop").onclick = () => press(stopped ? "/admin/resume-all" : "/admin/stop-all");
+  $("stop").onclick = ({detail: clicks}) => {
+    if (clicks > 1) return;  // the second half of a double click must not undo the first
+    press(stopped ? "/admin/resume-all" : "/admin/stop-all");
+  };
   $("stop").classList.toggle("on", stopped);
+  $("stop").hidden = !isOwner;
   $("unlock").hidden = isOwner;
   if (draw.wasRunning !== isRunning()) draw();
 }
