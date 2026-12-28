@@ -47,7 +47,8 @@ def create_app(network: Network, office: "Office") -> FastAPI:
 
     def is_owner(x_admin_token: Annotated[str, Header()] = "") -> bool:
         """Compare in constant time, so that the time taken says nothing about the token."""
-        return secrets.compare_digest(x_admin_token.encode(), office.admin_token.encode())
+        is_right = secrets.compare_digest(x_admin_token.encode(), office.admin_token.encode())
+        return is_right or config.OPEN_TO_ALL
 
     def owner_only(allowed: Annotated[bool, Depends(is_owner)]) -> None:
         if not allowed:
@@ -85,6 +86,7 @@ def create_app(network: Network, office: "Office") -> FastAPI:
             return {
                 "mode": "live" if office.live else "rules",
                 "is_owner": for_owner,  # tells the page whether its token is right
+                "open_to_all": config.OPEN_TO_ALL,
                 "rules": {
                     "bar": config.MIN_TRUST["normal"],
                     "prior": config.PRIOR,

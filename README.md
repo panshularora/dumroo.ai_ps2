@@ -147,6 +147,18 @@ To stop the server, press Ctrl+C in the terminal. The next time, it goes on wher
 everything in the folder `data/serve`. If you want to start from zero, stop the server and delete
 that folder.
 
+### 4. Put it online (optional)
+
+`render.yaml` holds everything that [render.com](https://render.com) needs for its free plan. Open
+`https://render.com/deploy?repo=https://github.com/panshularora/dumroo.ai_ps2`, sign in, and confirm.
+Two things are different there:
+
+- **Every visitor may press the buttons**, without a token (`OPEN_TO_ALL=yes`). All data is made up,
+  and this way judges can try everything. An agent from outside could read the traps there, too. On
+  your own computer the buttons stay locked.
+- The free computer is slow and sleeps when nobody visits. Waking up takes about a minute, and then
+  the network starts from zero. An attack can take a few minutes.
+
 ## How trust works, and how you can check it
 
 Trust is a mark from 0 to 100, like in school, and **35 is the pass mark**. An agent with less gets no

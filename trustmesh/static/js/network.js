@@ -229,7 +229,8 @@ function drawIdle() {
     last ? button("Watch the last job again", "link", () => openJob(last.job_id)) : null,
     make("p", "small", "The server and the break-in are made up. The agents, their messages and all checks are real. "
       + (status.mode === "live" ? "An AI model plans, judges and writes. Its answers were recorded."
-                                : "The agents work with fixed rules here, so that every result can be repeated."))];
+                                : "The agents work with fixed rules here, so that every result can be repeated.")
+      + (status.open_to_all ? " This is a public demo, so every visitor may press the buttons, also the stop." : ""))];
 }
 
 function drawTrust() {

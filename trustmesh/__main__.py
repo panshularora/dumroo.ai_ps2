@@ -26,7 +26,7 @@ def main() -> None:
 
     command = commands.add_parser("serve", help="open the website")
     command.add_argument("--live", action="store_true", help="use a language model")
-    command.add_argument("--port", type=int, default=8000)
+    command.add_argument("--port", type=int, default=config.PORT)
 
     command = commands.add_parser("verify", help="check the receipts of an earlier run")
     command.add_argument("folder", nargs="?", type=Path, default=Path("data/demo"))

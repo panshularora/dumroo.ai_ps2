@@ -1,0 +1,16 @@
+# Puts the website online at render.com, on the free plan. It holds made-up data only and no
+# passwords. Every visitor may press the buttons, and each restart begins with a fresh network.
+services:
+  - type: web
+    name: trustmesh
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m trustmesh serve
+    healthCheckPath: /status
+    envVars:
+      - {key: PYTHON_VERSION, value: 3.13.5}
+      - {key: HOST, value: 0.0.0.0}
+      - {key: OPEN_TO_ALL, value: "yes"}
+      - {key: ATTEMPT_SECONDS, value: "60"}  # the free computer is slow

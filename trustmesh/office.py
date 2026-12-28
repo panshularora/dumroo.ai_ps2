@@ -186,7 +186,7 @@ class Office:
     def _start_server(self) -> None:
         """Run the real web server in the background. Everything goes over real HTTP."""
         app = create_app(self.network, self)
-        settings = uvicorn.Config(app, host="127.0.0.1", port=self.port, log_level="warning")
+        settings = uvicorn.Config(app, host=config.HOST, port=self.port, log_level="warning")
         self.server = uvicorn.Server(settings)
         self.server_thread = threading.Thread(target=self.server.run, daemon=True)
         self.server_thread.start()

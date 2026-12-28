@@ -20,6 +20,9 @@ LLM_API_KEY = os.getenv("LLM_API_KEY") or ""
 LLM_MODEL = os.getenv("LLM_MODEL") or "qwen3.5:4b"  # the model that llm_cache/ was recorded with
 LLM_REASONING = os.getenv("LLM_REASONING") or ""  # for models that think first: none, low, high
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN") or ""  # empty: the server makes one and prints it
+OPEN_TO_ALL = os.getenv("OPEN_TO_ALL") == "yes"  # a public demo: every visitor counts as the owner
+HOST = os.getenv("HOST") or "127.0.0.1"  # only this computer. 0.0.0.0 lets others connect
+PORT = int(os.getenv("PORT") or 8000)
 CACHE_FOLDER = ROOT / "llm_cache"
 MAX_MODEL_CALLS = 3  # for one job: the plan, the labels and the report
 

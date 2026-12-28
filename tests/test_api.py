@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from trustmesh import api, control, jobs, views
+from trustmesh import api, config, control, jobs, views
 from trustmesh.office import Office
 
 ADDRESS = re.compile(r"\d+\.\d+\.\d+\.\d+")
@@ -44,6 +44,14 @@ def test_visitors_see_agents_trust_and_events_but_no_log_data(finished, visitor)
         assert not ADDRESS.search(page)
         assert "canar" not in page and "private" not in page
     assert visitor.get(f"/jobs/{finished.job_id}").status_code == 401
+
+
+def test_a_public_demo_lets_every_visitor_press_the_buttons(finished, visitor, monkeypatch):
+    """Only if somebody asks for it: without the setting, the buttons are locked."""
+    assert visitor.get("/status").json()["is_owner"] is False
+    monkeypatch.setattr(config, "OPEN_TO_ALL", True)
+    assert visitor.get("/status").json()["is_owner"] is True
+    assert visitor.get(f"/jobs/{finished.job_id}").status_code == 200
 
 
 def test_anybody_can_ask_why_an_agent_has_its_score(visitor):
